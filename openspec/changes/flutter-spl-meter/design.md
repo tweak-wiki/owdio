@@ -1,0 +1,53 @@
+# Design
+
+## Context
+
+Greenfield Flutter app in `owdio/`, iOS + Android day one, repo to live under the `tweak-wiki` GitHub org (CI/deploy runners). See proposal.md for why. Key constraints: HFP mic is mono/telephone-bandwidth while input is active; iOS cannot cold-launch on Bluetooth connect; AirPods Pro 3 ANC modes attenuate the measured field (SNR 14–29 by mode); nothing we ship is IEC 61672 compliant.
+
+## Goals / Non-Goals
+
+**Goals:** indicative SPL trends + dose awareness for crew; on-device privacy; battery-safe background metering; FOSS core with paid team tier; self-hostable console. Platform floor: iOS 17+, Android 12+ (API 31). Lead alerting: dashboard + end-of-day summary, no live push.
+
+**Non-Goals:** certified/legal dosimetry; audio recording or playback of any kind; cloud audio processing; pre-API-31 Android (no SCO fallback); live push alerts to leads (summary only).
+
+## Decisions
+
+- **Audio:** `record` (PCM stream) + `audio_session` (iOS `playAndRecord` + `allowBluetooth`/`allowBluetoothA2dp`/`defaultToSpeaker`, mode `voiceChat`; Android `inCommunication` + `setCommunicationDevice`, API 31+). Route listener re-asserts config; teardown clears communication device. Mic permission + `NSMicrophoneUsageDescription`, `AUDIO_SESSION_MICROPHONE=1`, Android `RECORD_AUDIO` + `MODIFY_AUDIO_SETTINGS` + runtime `BLUETOOTH_CONNECT`.
+- **DSP:** 100 ms frames, A-weighting filter approximation in Dart (native only if profiling demands), 1 Hz persist; discard PCM immediately. Metering set matches what sound engineers expect: LAeq (rolling + session), LAFp (A-weighted fast, 125 ms, as the instant display), LAFmax/peak-hold, LCpeak (C-weighted true peak, 140 dB(C) alert threshold), NIOSH 85/3 dB dose + HSE 80/85 surfaced.
+- **Calibration:** envelope key = (model, ANC mode). Manual offset ±20 dB clamp. Guided flows: (a) 94/114 dB 1 kHz acoustic calibrator coupled to the bud — gold standard; (b) reference-meter side-by-side, same position, ≥30 s stable noise, mean-difference offset. Auto-calibration without external reference is NOT offered (no published AirPods mic sensitivity/FR to anchor to); "auto" = the app detects a stable 1 kHz tone and computes the offset itself. 12-month re-cal reminder.
+- **State/UI:** Cupertino (`cupertino_ui` package per current Flutter docs — decoupled from SDK) throughout; Riverpod for state; `drift` for local sessions; `flutter_local_notifications` for exposure alerts; `device_calendar_plus` read-only + `table_calendar` for gig linking.
+- **Privacy:** no audio file I/O anywhere (lint-gated: ban `*.m4a/*.wav` writes); sync payloads are levels/dose/events only, with an in-app "what syncs" screen. Local-first: self-hosted sync is the default; Firebase is used ONLY for enterprise/teams accounts that opt in, never analytics on audio paths.
+- **Backend/console:** Dart Frog API + Flutter web console, Postgres/SQLite, container image, CachyOS host + `cloudflared` tunnel, env-var config. No inbound firewall ports. Team billing via Stripe Checkout (hosted, no card data touches the app) with local-first grace on lapse.
+- **FOSS + money:** client GPL-3.0-or-later (keeps forks open, paid-hosting model compatible); team backend + console under the same repo, team features gated by Stripe subscription status. Donations: GitHub Sponsors (primary, lowest friction) + Open Collective (fiscal-host invoices for companies). No AI-attribution lines in commits, code, or docs — house rule, enforced in review.
+- **Testing:** `flutter test` (unit: mocktail + fake_async; widget: golden_toolkit for Cupertino screens) + `integration_test` for in-app flows + Patrol for native crossings (mic/BT permission, route change, notifications). Synthetic PCM fixtures (sine/noise at known dBFS) shared across DSP tests. `very_good_coverage` 100% gate in `ci_test` and `local-ci`; skipped tests need a linked issue. Device checklist lives in the release issue template — HFP route, calibrator tone, 1-hour screen-off per OS, store installs.
+- **Workflow (modelled on irc-serve):** SAFO board file (`owdio.board.yaml`) as sole board definition + daily systemd reconcile on `cachyos-x8664` (second board alongside irc-serve's, same `~/safo` install); `local-ci.sh` + `make local-ci` mirroring CI (`flutter analyze` zero warnings + `flutter test`); gates: attribution check (ported `check-attribution.sh`, same pattern set, Copilot exempt), analyzer, tests; branches `feat/`, `fix/`, `docs/`, `ci/` (`phase/N-*` for phase work), protected `main`, merge-train script; `.github/WORK.md` tracker (issue → branch → PR → test), `LOCAL_CI.md` job map, `CONTRIBUTING.md`. CI jobs: `ci_test` (analyze+test, required), `release` (TestFlight internal + Play internal on main), `deploy` (console container to CachyOS via tunnel on `tweak-deploy` runners). Coverage gate included in `ci_test`; skipped flutter tests must carry a linked issue or fail the gate.
+
+## Structure
+
+```
+owdio/
+├── app/                  # Flutter client (iOS + Android)
+│   ├── lib/src/
+│   │   ├── core/         # audio, dsp, storage, permissions — no UI, no feature imports
+│   │   └── features/     # meter, sessions, calibration, alerts, teams, settings —
+│   │                     # one folder each (view + controller + widgets)
+│   ├── test/             # mirrors lib/src; shared synthetic-PCM fixtures
+│   ├── integration_test/ # in-app flows (session lifecycle, export, calibration)
+│   └── patrol/           # native crossings (permissions, BT route, notifications)
+├── server/               # Dart Frog API (sync, orgs, Stripe webhooks)
+├── console/              # Flutter web management console
+├── scripts/              # local-ci.sh, check-attribution.sh
+├── .github/workflows/    # ci.yml, release.yml, deploy.yml; WORK.md, LOCAL_CI.md
+├── openspec/
+└── Makefile, mise.toml, README.md, CONTRIBUTING.md
+```
+
+Rules: features never import each other, only `core/`; Riverpod providers live in their feature folder; no audio bytes outside `core/audio` (privacy audit test enforces it).
+
+## Risks / Trade-offs
+
+Hiccups foreseen: HFP forces mono narrowband (fine for SPL, document it); iOS route ownership is app-wide — any other audio plugin can steal the category, so own session config centrally; SCO failures on some Android OEMs need fallback + visible indicator; AirPods Pro 2 vs 3 behave differently (3 has EN 352 modes, 2 does not) — always key behaviour off detected model; ANC transparency "conversation aware" pumping causes level jumps — log mode switches as session markers; background kills (OEM battery savers) — foreground service + user guidance; dose math on uncalibrated data misleads — UNCALIBRATED badge is mandatory, not cosmetic; org Bluetooth checks by employers are their policy burden, not ours. Paid tier adds entitlement-server ops cost — keep grace-period behaviour local-first.
+
+## Resolved (2026-11-29)
+
+1. Backend: Dart Frog (one language). 2. Auth/sync: local-first, self-host default; Firebase only for enterprise/teams accounts. 3. Licence: GPL-3.0-or-later. 4. Billing: Stripe Checkout. 5. SAFO: yes, `owdio.board.yaml` + reconcile alongside irc-serve. 6. Metering: LAeq/LAFp/LAFmax/LCpeak set. 7. Calendar: read-only v1. 8. Lead alerts: summary only, no live push. 9. OS floor: iOS 17+, Android 12+.

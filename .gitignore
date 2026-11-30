@@ -1,0 +1,73 @@
+# owdio — never commit secrets. If a secret lands in history, rotate it;
+# .gitignore cannot purge what is already committed.
+
+# --- Flutter / Dart build output ---
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+linux/flutter/ephemeral/
+macos/Flutter/ephemeral/
+windows/flutter/ephemeral/
+ios/Flutter/AppFrameworkInfo.plist
+ios/Flutter/Flutter.podspec
+*.dSYM.zip
+
+# --- Coverage, profiles, benchmarks ---
+coverage/
+*.lcov
+*.profdata
+
+# --- Secrets: env, keys, signing ---
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.key
+*.p12
+*.pem
+*.mobileprovision
+key.properties
+keystore.properties
+local.properties
+android/key.properties
+ios/*.p12
+GoogleService-Info.plist
+google-services.json
+firebase_options.dart
+*service-account*.json
+*credentials*.json
+.stripe*
+stripe_secret*
+
+# --- Tunnel / deploy credentials ---
+cloudflared/
+*.cloudflared/
+config.yml.bak
+tunnel-credentials*.json
+credentials.json
+
+# --- Assistant chat logs / transcripts ---
+*transcript*.md
+*transcript*.log
+.chat-logs/
+.opencode/*.log
+.agent/
+.ai-logs/
+
+# --- IDE / editors ---
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.code-workspace
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# --- Misc local state ---
+*.log
+.mise/local.toml
