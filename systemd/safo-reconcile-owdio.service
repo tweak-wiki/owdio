@@ -1,0 +1,9 @@
+[Unit]
+Description=Reconcile owdio board (tweak-wiki project 3) from owdio.board.yaml
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/repos/owdio
+ExecStart=%h/safo reconcile --board owdio.board.yaml
