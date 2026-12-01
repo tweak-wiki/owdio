@@ -172,3 +172,17 @@ worktree.
 - **WHEN** a session tackles an issue with independent files
 - **THEN** subagents split the work (e.g. implement vs tests) while the
   session alone owns the claim, the branch, and the merge
+
+### Requirement: Coordinate instead of duplicating, never burn tokens idle
+
+Before claiming, sessions SHALL read the full issue thread and the board: if a solution is already emerging (active claim, open PR, recent progress comment), they SHALL contribute there (review, comment, unblock) rather than start parallel duplicate work. Sessions SHALL NOT poll or busy-wait (re-checking CI, re-reading unchanged files, bare sleeps); while waiting on CI or another session they SHALL do other claimable work or end the turn until woken.
+
+#### Scenario: Two sessions eye the same issue
+
+- **WHEN** a second session finds the issue already claimed with recent activity
+- **THEN** it does not claim, posts any useful finding as a comment, and picks a different issue
+
+#### Scenario: CI is still running
+
+- **WHEN** a session's PR checks are pending
+- **THEN** it starts the next claimable issue or yields instead of polling the run

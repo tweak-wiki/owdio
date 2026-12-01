@@ -47,10 +47,9 @@ Work loop (one issue per loop):
 7. Clean up, mandatory: `git worktree remove ../owdio-<session-id>` (the current claim's tree), delete
    the remote branch, confirm with `git worktree list`. A session that leaves
    trees or branches behind fails its report.
-8. Immediately scan for the next ready, unblocked, unclaimed issue and return
-   to step 1 with a fresh session id. Keep going until no such issue exists —
-   idleness while work is available fails the session. Respect blocked-by and
-   phase order (build order in tasks.md); never claim a blocked issue.
+8. Immediately scan for the next ready, unblocked, unclaimed issue and return to step 1 with a fresh session id. Keep going until no such issue exists — idleness while work is available fails the session. Respect blocked-by and phase order (build order in tasks.md); never claim a blocked issue.
+
+Token + coordination discipline: never burn tokens idle — no polling CI, no re-reading unchanged files, no bare sleeps; while blocked or waiting, do other claimable work or yield until woken. Before claiming, read the full issue thread: if a solution is emerging (active claim, open PR, recent progress), contribute there instead of duplicating work; if you discover overlap mid-flight, the later session yields and offers review help. Batch independent tool calls; never re-fetch state you already hold.
 
 Blockers and decisions go in issue comments. If the spec contradicts reality,
 stop and raise it on the issue — do not silently reinterpret it.
