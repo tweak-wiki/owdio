@@ -24,7 +24,8 @@ android {
         applicationId = "wiki.tweak.owdio"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        // Design platform floor; API-31 setCommunicationDevice has no SCO fallback.
+        minSdk = 31
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
