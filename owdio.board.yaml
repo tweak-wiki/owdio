@@ -1,0 +1,79 @@
+# owdio.board.yaml — SAFO board definition for tweak-wiki/owdio (project 3).
+# The only definition of this project's fields, views, and gate rule.
+# Operator flow on cachyos-x8664: `safo validate`, then `safo bootstrap`
+# (creates the missing fields/views; never edits existing ones), then the
+# daily `safo-reconcile-owdio.timer` keeps cards current.
+version: 1
+project:
+  owner: tweak-wiki
+  owner_type: organization
+  number: 3
+  title: owdio
+repositories:
+  - owner: tweak-wiki
+    name: owdio
+fields:
+  - name: Status
+    type: single_select
+    options:
+      - name: Todo
+        color: GREEN
+        description: This item hasn't been started
+      - name: In Progress
+        color: YELLOW
+        description: This is actively being worked on
+      - name: Done
+        color: PURPLE
+        description: This has been completed
+  - name: Epic
+    type: single_select
+    options:
+      - name: "Epic 1: Repo and CI scaffold"
+        color: BLUE
+        description: tweak-wiki/owdio#1
+      - name: "Epic 2: Audio capture + metering"
+        color: GREEN
+        description: tweak-wiki/owdio#2
+      - name: "Epic 3: Exposure alerts + battery"
+        color: YELLOW
+        description: tweak-wiki/owdio#3
+      - name: "Epic 4: Team sync + web console"
+        color: ORANGE
+        description: tweak-wiki/owdio#4
+      - name: "Epic 5: Distribution, workflow, funding"
+        color: RED
+        description: tweak-wiki/owdio#5
+      - name: "Epic 6: Testing framework"
+        color: PINK
+        description: tweak-wiki/owdio#6
+      - name: "Epic 7: Hardening"
+        color: PURPLE
+        description: tweak-wiki/owdio#7
+  - name: Phase
+    type: single_select
+    options:
+      - name: build
+        color: GREEN
+      - name: harden
+        color: PURPLE
+  - name: Session
+    type: text
+views:
+  - name: By epic
+    layout: table
+  - name: By status
+    layout: board
+  - name: Review queue
+    layout: table
+    filter: is:open is:pr
+rules:
+  status_field: Status
+  status:
+    opened: Todo
+    reopened: Todo
+    closed: Done
+    merged: Done
+  # main has no branch protection and no required checks; naming one would lie.
+  gate_check: ""
+ui_only:
+  - "View 'By status' groups by Status; view 'By epic' groups by Epic (set by eye, no API)"
