@@ -26,8 +26,10 @@ Build order: 1 (scaffold) → 6.1 + 5.4 + 5.5 (harness, local-ci, board — gree
 ## 4. Team sync + web console (paid tier)
 
 - [ ] 4.1 Implement dose-summary sync payload (levels/dose/events only) with "what syncs" screen and verify via storage audit that no audio is written or sent
-- [ ] 4.2 Implement org accounts, invites, roles, Stripe Checkout billing and subscription gating with local-first grace behaviour and verify lapse pauses sync without touching local metering
-- [ ] 4.3 Build Flutter web console (org overview, Cupertino language) + container image and verify fresh CachyOS + Cloudflare Tunnel deploy per README reaches authed dashboard
+- [ ] 4.2 Implement org accounts, invites, roles, Stripe Checkout billing and subscription gating with local-first grace behaviour using TEST credentials only, and verify lapse pauses sync without touching local metering (live verification is a separate operator-gated issue)
+- [ ] 4.3 Build Flutter web console (org overview, Cupertino language) + container image and verify the image builds and serves locally per README (deploy verification is a separate operator-gated issue)
+- [ ] 4.4 LIVE (operator-gated, do not claim until live values exist): verify billing + sign-in with production credentials
+- [ ] 4.5 LIVE (operator-gated, do not claim until host/DNS exist): deploy console to CachyOS + Cloudflare Tunnel per README
 
 ## 5. Distribution, workflow, and funding
 - [ ] 5.1 Publish dev builds to TestFlight internal + Play internal track and verify install on one device each
