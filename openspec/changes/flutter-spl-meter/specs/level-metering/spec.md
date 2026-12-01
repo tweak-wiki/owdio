@@ -50,3 +50,12 @@ Meter views SHALL follow platform accessibility best practices: semantic labels 
 
 - **WHEN** VoiceOver or TalkBack is on during a session
 - **THEN** every reading, badge, and alert is announced with units and state, and all controls are reachable and activatable
+
+### Requirement: Real-time performance budget
+
+Metering SHALL process each 100 ms frame in under 10 ms on target devices, SHALL NEVER run DSP on the UI thread, SHALL allocate no per-frame heap objects in the steady state (reused typed-data buffers), and SHALL deliver UI updates at most 10 Hz with chart data decimated to screen width — so metering never causes jank or excess battery drain.
+
+#### Scenario: Sustained session on a low-end device
+
+- **WHEN** a session runs for 1 hour on the oldest supported device per OS
+- **THEN** no frame overruns, no UI jank attributable to metering, and per-frame allocations stay at zero after warmup

@@ -13,7 +13,7 @@ Build order: 1 (scaffold) → 6.1 + 5.4 + 5.5 (harness, local-ci, board — gree
 
 - [ ] 2.1 Implement audio-session config + route handling per design on iOS and verify headset-mic input is selected with AirPods connected
 - [ ] 2.2 Implement Android communication-device routing + teardown and verify no narrowband lock after session end
-- [ ] 2.3 Implement level pipeline (instant, Leq-60s, peak, A-weighting approx, PCM discarded) with unit tests on synthetic PCM and verify tests pass
+- [ ] 2.3 Implement level pipeline in a worker isolate (instant, Leq-60s, peak, A-weighting approx, PCM discarded, reused buffers) with unit tests on synthetic PCM and verify tests pass plus frame time under 10 ms with zero per-frame allocations
 - [ ] 2.4 Implement calibration envelopes + guided flows (manual, calibrator-tone detect, reference comparison) and verify offsets persist per envelope and clamp at ±20 dB
 - [ ] 2.5 Implement session persistence (drift), chart, CSV export with disclaimer header, calendar linking; verify offline reopen + export contents
 
