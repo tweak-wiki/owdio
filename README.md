@@ -4,23 +4,27 @@ Indicative SPL logger for crews who already wear AirPods. Live levels, session h
 
 **Not a certified meter.** Not IEC 61672 compliant. Do not use for legal noise-at-work assessment. AirPods Pro 3 are EN 352 hearing protection; this app only reads their mics and cannot verify your protection.
 
-## Status
+## Prerequisites
 
-OpenSpec change `flutter-spl-meter` — proposal done, specs/design/tasks written, implementation not started.
+- Flutter SDK 3.41.2 (stable) — [install](https://flutter.dev/docs/get-started/install)
+- iOS: Xcode 16+ / Android: Android Studio + API 31+ SDK
+- Nothing else.
 
 ## Dev setup
 
+From the repo root:
+
 ```sh
-flutter pub get
-flutter analyze
-flutter test
-flutter run
+cd app && flutter pub get && flutter analyze && flutter test
 ```
 
-## Docs
+## Deploy
 
-- `openspec/changes/flutter-spl-meter/` — proposal, specs, design, tasks
-- Console deploy: see change docs (CachyOS + Cloudflare Tunnel)
+Console deploys on CachyOS + Cloudflare Tunnel — see `openspec/changes/flutter-spl-meter/` (proposal, specs, design, tasks).
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Funding
 
