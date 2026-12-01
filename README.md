@@ -28,4 +28,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Funding
 
-GitHub Sponsors and Open Collective (links to follow).
+[GitHub Sponsors](https://github.com/sponsors/tweak-wiki). Open Collective pending collective setup.
