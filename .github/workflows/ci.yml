@@ -28,7 +28,7 @@ jobs:
     steps:
       - run: |
           run_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          TITLE="[ci-bug] ${{ github.workflow }} failure"
+          export TITLE="[ci-bug] ${{ github.workflow }} failure"
           issue=$(gh issue list --label ci-bug --state open --json number,title --jq '[.[] | select(.title == env.TITLE)] | .[0].number // empty')
           body="Format check failed: $run_url"
           if [ -n "$issue" ]; then
