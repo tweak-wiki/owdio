@@ -19,6 +19,10 @@ jobs:
         with:
           channel: stable
           flutter-version: "3.50.1"
+      # Resolve packages first: without package config dart format falls
+      # back to the latest language version and disagrees with local runs.
+      - run: flutter pub get
+        working-directory: app
       - run: dart format --output=none --set-exit-if-changed .
 
   report:
