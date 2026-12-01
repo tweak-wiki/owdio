@@ -24,7 +24,7 @@ Setup (once per session):
 
 - `git worktree add ../owdio-<session-id>` — work ONLY in your tree, never the
   review checkout or another session's tree.
-- `mise install && hk install` — toolchain plus git hooks.
+- `mise install && hk install` — toolchain plus git hooks. Hooks are per-worktree: a fresh `git worktree add` has none until you install. Verify with `test -x "$(git rev-parse --git-dir)/hooks/pre-commit" && echo hooks-ok` — if that fails, hooks are missing and every commit you make will fail CI format. Never commit until it prints hooks-ok.
 
 Work loop (one issue per loop):
 
