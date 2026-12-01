@@ -28,12 +28,13 @@ jobs:
     steps:
       - run: |
           run_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          issue=$(gh issue list --search "ci-bug in:title" --state open --json number --jq '.[0].number')
+          TITLE="[ci-bug] ${{ github.workflow }} failure"
+          issue=$(gh issue list --label ci-bug --state open --json number,title --jq '[.[] | select(.title == env.TITLE)] | .[0].number // empty')
           body="Format check failed: $run_url"
           if [ -n "$issue" ]; then
             gh issue comment "$issue" --body "$body"
           else
-            gh issue create --title "[ci-bug] ${{ github.workflow }} failure" --body "$body" --label ci-bug
+            gh issue create --title "$TITLE" --body "$body" --label ci-bug
           fi
         env:
           GH_TOKEN: ${{ github.token }}
