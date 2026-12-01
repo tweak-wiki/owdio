@@ -31,7 +31,7 @@ Build order: 1 (scaffold) → 6.1 + 5.4 + 5.5 (harness, local-ci, board — gree
 
 ## 5. Distribution, workflow, and funding
 - [ ] 5.1 Publish dev builds to TestFlight internal + Play internal track and verify install on one device each
-- [ ] 5.2 Enable GitHub Sponsors + Open Collective links and verify they resolve from the README
+- [ ] 5.2 Enable GitHub Sponsors link and verify it resolves from the README (Open Collective deferred — not required for app completion)
 - [ ] 5.3 Integration check: full gig loop (calibrate, session, alert, export, sync, console view) on iOS and Android and verify each step against its spec scenario
 - [ ] 5.4 Port irc-serve workflow: `mise.toml` (pinned Flutter/Dart), `hk.pkl` hooks (format on commit, analyze + attribution on push), one-worktree-per-session convention with cleanup, `local-ci.sh` + Makefile targets + `check-attribution.sh` and verify `make local-ci` passes on the scaffold
 - [ ] 5.5 Add SAFO board file, daily reconcile timer entry, WORK.md / LOCAL_CI.md / CONTRIBUTING.md and verify board audit reports zero drift
