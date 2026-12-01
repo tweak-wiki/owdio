@@ -1,0 +1,34 @@
+import 'package:flutter/foundation.dart';
+import 'package:owdio/src/core/dsp/levels.dart';
+import 'package:owdio/src/core/dsp/pipeline.dart';
+
+/// Owns the [LevelPipeline] behind the meter screen.
+///
+/// The audio engine (issues #12/#13) calls [pushPcm] with each captured
+/// frame. No timers and no wall-clock live here; the pipeline is purely
+/// frame-driven.
+class MeterController extends ChangeNotifier {
+  /// Creates a controller around [pipeline], or a default [LevelPipeline].
+  MeterController({LevelPipeline? pipeline})
+    : _pipeline = pipeline ?? LevelPipeline();
+
+  final LevelPipeline _pipeline;
+
+  /// Pushes one PCM frame through the pipeline and notifies listeners.
+  ///
+  /// The frame must hold exactly [LevelPipeline.frameLength] samples;
+  /// anything else throws [ArgumentError] from the pipeline.
+  void pushPcm(Float32List frame) {
+    _pipeline.pushFrame(frame);
+    notifyListeners();
+  }
+
+  /// The latest computed levels.
+  SplLevels get levels => _pipeline.snapshot();
+
+  /// Clears held values (max hold, rolling average) and notifies listeners.
+  void reset() {
+    _pipeline.reset();
+    notifyListeners();
+  }
+}
