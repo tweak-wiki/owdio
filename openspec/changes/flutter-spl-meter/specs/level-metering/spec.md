@@ -53,9 +53,18 @@ Meter views SHALL follow platform accessibility best practices: semantic labels 
 
 ### Requirement: Real-time performance budget
 
-Metering SHALL process each 100 ms frame in under 10 ms on target devices, SHALL NEVER run DSP on the UI thread, SHALL allocate no per-frame heap objects in the steady state (reused typed-data buffers), and SHALL deliver UI updates at most 10 Hz with chart data decimated to screen width — so metering never causes jank or excess battery drain.
+Metering SHALL process each 100 ms frame in under 10 ms on target devices, SHALL NEVER run DSP on the UI thread, SHALL allocate no per-frame heap objects in the steady state (reused typed-data buffers), and SHALL deliver UI updates at most 10 Hz with chart data decimated to screen width.
 
 #### Scenario: Sustained session on a low-end device
 
 - **WHEN** a session runs for 1 hour on the oldest supported device per OS
 - **THEN** no frame overruns, no UI jank attributable to metering, and per-frame allocations stay at zero after warmup
+
+### Requirement: Display-rate independence
+
+The meter SHALL render correctly on any panel from 1 Hz LTPS always-on through 120 Hz ProMotion: it never chases the display link, and when the screen dims or the app backgrounds, chart rendering pauses while the isolate keeps metering.
+
+#### Scenario: Screen dims to 1 Hz always-on mid-session
+
+- **WHEN** the display drops to its lowest refresh while a session runs
+- **THEN** metering continues uninterrupted in the isolate, chart rendering pauses, and readings resume live on wake with no gap in the recorded levels
