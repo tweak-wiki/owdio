@@ -5,7 +5,7 @@ Build order: 1 (scaffold) → 6.1 + 5.4 + 5.5 (harness, local-ci, board — gree
 ## 1. Repo and CI scaffold
 
 - [ ] 1.1 Create Flutter app scaffold under tweak-wiki org repo with very_good_analysis lints and verify `flutter analyze` passes
-- [ ] 1.2 Add GitHub Actions CI (analyze, test, iOS + Android builds) on org runners and verify a green run on the scaffold
+- [ ] 1.2 Add GitHub Actions CI pinned to self-hosted runners only (format check + failure-to-issue bug reporting, no builds) and verify a format violation files a bug issue
 - [ ] 1.3 Write simple README (what it is, non-meter disclaimer, dev setup, deploy pointer) and verify instructions work from a clean checkout
 - [ ] 1.4 Set repo hygiene: no-AI-attribution rule in CONTRIBUTING and verify no attribution strings exist in tree
 
@@ -33,16 +33,18 @@ Build order: 1 (scaffold) → 6.1 + 5.4 + 5.5 (harness, local-ci, board — gree
 - [ ] 5.1 Publish dev builds to TestFlight internal + Play internal track and verify install on one device each
 - [ ] 5.2 Enable GitHub Sponsors + Open Collective links and verify they resolve from the README
 - [ ] 5.3 Integration check: full gig loop (calibrate, session, alert, export, sync, console view) on iOS and Android and verify each step against its spec scenario
-- [ ] 5.4 Port irc-serve workflow: `local-ci.sh` + Makefile targets + `check-attribution.sh` and verify `make local-ci` passes on the scaffold
+- [ ] 5.4 Port irc-serve workflow: `mise.toml` (pinned Flutter/Dart), `hk.pkl` hooks (format on commit, analyze + attribution on push), one-worktree-per-session convention with cleanup, `local-ci.sh` + Makefile targets + `check-attribution.sh` and verify `make local-ci` passes on the scaffold
 - [ ] 5.5 Add SAFO board file, daily reconcile timer entry, WORK.md / LOCAL_CI.md / CONTRIBUTING.md and verify board audit reports zero drift
-- [ ] 5.6 Add release + deploy workflows (TestFlight internal, Play internal, console container to CachyOS via tunnel) and verify each triggers correctly
+- [ ] 5.6 Pin every workflow to self-hosted runners with no build/release jobs (distribution stays manual via TestFlight internal + Play internal for now) and verify no workflow builds artifacts automatically
+- [ ] 5.7 Define the issue template (goal, acceptance, scope, tests, blocked-by) and file one epic per task group plus the hardening epic, and verify every task slice maps to a child issue
+- [ ] 5.8 Configure Projects views (by epic, by status, review queue) in `owdio.board.yaml` and verify board audit reports zero drift with seeded issues
 
 ## 6. Testing framework
 
-- [ ] 6.1 Set up unit/widget harness (mocktail, fake_async, golden_toolkit) + synthetic PCM fixtures + `very_good_coverage` gate in CI and `local-ci.sh`, and verify the gate fails on deliberately uncovered lines
+- [ ] 6.1 Set up unit/widget harness (mocktail, fake_async, golden_toolkit) + synthetic PCM fixtures + `very_good_coverage` gate in `local-ci.sh` (not CI), and verify the gate fails on deliberately uncovered lines
 - [ ] 6.2 Write DSP/dose/calibration unit tests with red-before-green evidence and verify 100% coverage over the metering core
 - [ ] 6.3 Write the storage-and-payload privacy audit test and verify it fails when a debug PCM write is introduced
-- [ ] 6.4 Set up Patrol flows for permission/route/notification crossings plus the release-issue hardware checklist, and verify a release cannot ship with an unchecked item
+- [ ] 6.4 Author Patrol flows for permission/route/notification crossings plus the release-issue hardware checklist for human execution on MacBook/Android (never agent- or CI-triggered), and verify a release cannot ship with an unchecked item
 
 ## Workflow follow-up
 

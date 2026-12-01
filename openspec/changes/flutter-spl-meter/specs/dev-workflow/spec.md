@@ -64,3 +64,111 @@ Merges to `main` SHALL build signed dev artifacts: iOS via TestFlight internal g
 
 - **WHEN** a PR merges to `main`
 - **THEN** TestFlight, Play internal, and the console deploy all trigger, and a failed deploy pages the run log without touching the other two slots
+
+### Requirement: Pinned toolchain via mise
+
+`mise.toml` SHALL pin the Flutter/Dart SDK versions (and any working tools such as `cloudflared` for console deploy drills); `local-ci.sh` and CI jobs resolve tools through mise shims so every machine and runner builds with the same toolchain, and contributor onboarding is `mise install` followed by `make local-ci`.
+
+#### Scenario: SDK drifts on a contributor machine
+
+- **WHEN** a contributor has a different Flutter version active
+- **THEN** mise pins and provides the repo version on directory entry, and CI builds with the same pinned version
+
+### Requirement: Self-contained issues
+
+Every issue SHALL carry everything a cold agent session needs: goal, observable acceptance criteria, files and scope in/out, test expectations, and `Blocked by #n` links. An issue missing any of these is not ready and SHALL NOT be claimed.
+
+#### Scenario: Cold session picks up work
+
+- **WHEN** an agent session with no prior context claims a ready issue
+- **THEN** it can implement, test, and open a PR without asking questions outside the issue thread
+
+### Requirement: Claiming and coordination protocol
+
+Claiming SHALL be self-assign plus a `claimed by <session-id>` comment; exactly one owner per issue. A claim with no linked PR within 24 hours goes stale and any session MAY release and re-claim it with a comment. All questions, blockers, and decisions live in issue comments — never in session-local memory — so any session can resume from the thread.
+
+#### Scenario: Stale claim
+
+- **WHEN** 24 hours pass with no linked PR on a claimed issue
+- **THEN** another session comments release rationale, unassigns, and re-claims or returns it to the ready queue
+
+### Requirement: Swarm PR discipline
+
+Branches SHALL be named `<type>/#<n>-<slug>` (e.g. `feat/#12-leq-rolling`); one issue per PR except the merge train. The PR author SHALL rebase onto current `main` and resolve conflicts — never merge `main` into the branch, never touch another session's branch. Merges to `main` SHALL be squash-merges with `Closes #n` in the body, gated on green CI.
+
+#### Scenario: Two sessions touch the same file
+
+- **WHEN** the second PR to merge conflicts
+- **THEN** its author rebases, resolves, re-greens CI, and notes the resolution on the issue — the first author's merged work is never rewritten
+
+### Requirement: Epics, project tracking, and phase gates
+
+Work SHALL be tracked as epic issues (checklist of child issues, one per task slice) on a GitHub Projects board with views by epic, by status, and review queue; the SAFO board file defines the fields (Epic, Phase `build`/`harden`, Session). Build-phase epics close only when every child issue is closed and the integration check is green; then ponytail sweep issues are filed per area under a hardening epic and flow through the same claim → PR → merge loop.
+
+#### Scenario: Hardening sweep finds bloat
+
+- **WHEN** a ponytail review flags dead code
+- **THEN** it is filed as an issue under the hardening epic with the offending lines cited, and a swarm session picks it up like any other issue
+
+### Requirement: One worktree per session
+
+Each agent session SHALL work in its own `git worktree` (`../owdio-<session-id>`); sessions SHALL NOT commit in another session's worktree or in the review checkout. Conflicts surface at PR rebase time, never as dirty-tree collisions.
+
+#### Scenario: Two sessions run concurrently
+
+- **WHEN** two sessions work at the same time
+- **THEN** neither sees the other's uncommitted work, and the review checkout stays clean
+
+### Requirement: Human-only device testing
+
+Agents SHALL NOT launch the iOS Simulator, Android emulators, physical devices, `flutter run`, or device-backed Patrol runs — heavyweight and operator-triggered only — and CI SHALL NOT run them either. Device verification happens on the operator's MacBook (Simulator) and Android devices, recorded on the hardware checklist.
+
+#### Scenario: Agent needs route verification
+
+- **WHEN** an agent must verify Bluetooth-route behavior
+- **THEN** it authors the Patrol flow plus checklist steps, and the operator executes on hardware and pastes results to the issue
+
+### Requirement: hk hooks via mise
+
+`hk.pkl` SHALL define the hooks, installed with the toolchain via mise (`hk install`): format on commit, analyze plus the attribution check on push. A commit or push with failing hooks SHALL NOT land (`--no-verify` is forbidden), and CI re-checks formatting as backstop.
+
+#### Scenario: Unformatted code committed
+
+- **WHEN** a commit contains unformatted Dart
+- **THEN** the hook blocks it locally, or the CI format gate fails and files a bug issue
+
+### Requirement: Self-hosted-only CI with narrow scope
+
+All workflow jobs SHALL run on tweak-wiki self-hosted runners, never github-hosted. CI scope is the `dart format` check plus bug reporting: a failed required check files (or updates) a bug issue with the run-log link. Build, full test-suite, and release jobs stay OUT of CI for now — the full gates run locally via `make local-ci`, which remains the strict superset.
+
+#### Scenario: Format violation pushed
+
+- **WHEN** a PR contains unformatted code
+- **THEN** the format job fails on a self-hosted runner and a bug issue appears with the log link, without building anything
+
+### Requirement: Worktree lifecycle and cleanup
+
+Sessions SHALL remove their worktree (`git worktree remove`) and delete the
+merged remote branch within one step of the PR merging and the issue closing;
+a `git worktree list` with no stale entries is part of the session's report.
+Abandoned work (stale claim released) SHALL have its worktree removed by the
+releasing session with a comment recording it.
+
+#### Scenario: PR merges
+
+- **WHEN** a session's PR squash-merges and its issue closes
+- **THEN** the worktree and remote branch are gone, verified by
+  `git worktree list`, before the session reports done
+
+### Requirement: Subagents act under the session
+
+Sessions SHALL fan work out through subagents but remain the single actor on
+shared state: only the session claims issues, comments, pushes, opens/merges
+PRs, and reports. Subagents inherit the session id and stay inside its
+worktree.
+
+#### Scenario: Parallel implementation and test review
+
+- **WHEN** a session tackles an issue with independent files
+- **THEN** subagents split the work (e.g. implement vs tests) while the
+  session alone owns the claim, the branch, and the merge

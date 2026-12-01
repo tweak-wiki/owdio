@@ -41,3 +41,12 @@ The app SHALL label every level display and export as indicative/uncalibrated-or
 
 - **WHEN** a session is exported to CSV
 - **THEN** the header states the instrument is not IEC 61672 compliant, the calibration state of each envelope used, and the AirPods model plus ANC modes recorded
+
+### Requirement: Accessible metering by default
+
+Meter views SHALL follow platform accessibility best practices: semantic labels on every reading (a screen reader announces "LAeq 84 decibels", not a bare number), minimum 4.5:1 text contrast, Dynamic Type support, and full operability of start/stop/calibrate via VoiceOver/TalkBack and switch control. Color is never the only carrier of warning state — every state also has badge text and an icon.
+
+#### Scenario: Screen reader on the meter screen
+
+- **WHEN** VoiceOver or TalkBack is on during a session
+- **THEN** every reading, badge, and alert is announced with units and state, and all controls are reachable and activatable

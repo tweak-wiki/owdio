@@ -11,12 +11,13 @@ Development workflow follows the irc-serve model: SAFO board-as-code, local CI m
 - Flutter app (iOS + Android day one, Cupertino UI) with sound-engineer-standard metering: LAeq (rolling + session), LAFp instant, LAFmax/peak-hold, LCpeak, A-weighting approximation.
 
 - Bluetooth mic routing: `playAndRecord` + `allowBluetooth` (HFP) on iOS via `audio_session`; `inCommunication` + communication-device selection on Android; re-assert route on device change. Auto-start hook when supported hardware connects (best-effort per OS limits).
-- Team/org (paid tier): org accounts, crew dose summaries and exposure events synced via self-hosted backend by default (Firebase only for enterprise/teams accounts), billed through Stripe Checkout; audio never syncs. Core metering stays FOSS.
+- Identity: no login required for local use; optional Google-account linking carries dose history across a user's devices. GDPR-compliant throughout (minimization, export/erasure, 13-month server retention).
 - Session logging: start/stop sessions, chart levels, persist locally, export CSV, optional link to calendar gigs/shifts. Raw PCM is metered in memory and discarded — never stored, never uploaded.
 - Calibration: per-device-model + ANC-mode manual offset, plus guided auto-calibration (94/114 dB acoustic calibrator or side-by-side reference meter); uncalibrated-by-default with visible badge.
 - Exposure alerts: NIOSH/HSE-based thresholds, dose accumulation, local notifications at 50/100% dose and peak over-limit.
 - Web console: Flutter web management page, self-hosted on CachyOS x86_64 behind Cloudflare Tunnel.
 - Testing framework: unit/widget/integration/Patrol layers, deterministic synthetic-input tests, red-before-green, storage-and-payload privacy audit, 100% coverage gate, and a hardware device checklist as the release gate.
+- Execution: swarm of agent sessions claiming self-contained issues, coordinating in issue comments, squash-merging per-issue PRs; tracked as epic issues on a Projects board with build → ponytail-harden phases.
 - Repo lives under `tweak-wiki` org to use org CI/deploy runners; GitHub Sponsors + Open Collective for donations.
 
 ## Capabilities

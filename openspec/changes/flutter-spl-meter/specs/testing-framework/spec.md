@@ -44,7 +44,7 @@ The suite SHALL include a storage-and-payload audit that fails if any `*.wav`/`*
 
 ### Requirement: Coverage gate
 
-CI and `make local-ci` SHALL enforce 100% line coverage over `lib/` via `very_good_coverage`; the gate is zero-tolerance and a skipped test must carry a linked issue or fail the gate.
+`make local-ci` SHALL enforce 100% line coverage over `lib/` via `very_good_coverage` (CI does not run tests — see dev-workflow); the gate is zero-tolerance and a skipped test must carry a linked issue or fail the gate.
 
 #### Scenario: Coverage drops
 
@@ -59,3 +59,12 @@ Behavior CI emulators cannot produce (HFP mic selection on real AirPods, acousti
 
 - **WHEN** a release is proposed
 - **THEN** the checklist (real AirPods route, calibrator flow, 1-hour screen-off session per OS, store installs) is signed off in the release issue before submission
+
+### Requirement: Automated accessibility checks
+
+Widget and golden tests SHALL assert Flutter's accessibility guidelines (tap-target size, text contrast, labeled controls) for every screen, so regressions fail CI instead of relying on review.
+
+#### Scenario: Warning badge loses its label
+
+- **WHEN** a change drops the semantic label on an exposure badge
+- **THEN** the widget test fails naming the unlabeled control

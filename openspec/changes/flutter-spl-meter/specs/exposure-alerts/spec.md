@@ -32,3 +32,12 @@ Alerts SHALL include the current headset mode context (e.g. "in Noise Cancellati
 
 - **WHEN** levels stay under 80 dBA for 10 minutes while in Noise Cancellation mode
 - **THEN** the UI shows a persistent note that the reading reflects attenuated sound at the mic, not necessarily room level
+
+### Requirement: Alerts on uncalibrated data
+
+Dose and peak alerts SHALL still fire when the active envelope is uncalibrated, qualified with an UNCALIBRATED badge — a possibly-noisy warning beats silence for a safety-adjacent tool — and SHALL link to the calibration flow.
+
+#### Scenario: Over-exposure while uncalibrated
+
+- **WHEN** dose crosses 100% on an uncalibrated envelope
+- **THEN** the alert fires, states the reading is uncalibrated, and offers one-tap entry to guided calibration

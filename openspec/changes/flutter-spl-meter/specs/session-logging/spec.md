@@ -41,3 +41,12 @@ The app SHALL allow attaching a session to a calendar event (gig/shift) from the
 
 - **WHEN** the user links a session to tonight's calendar event
 - **THEN** the session shows the event title/time and exports include it
+
+### Requirement: Bounded local storage, never silent deletion
+
+Local session storage SHALL be capped (warn at 1 GB, block new sessions past 2 GB with a clear message); the app SHALL NEVER auto-delete sessions — the user exports or deletes explicitly.
+
+#### Scenario: Storage fills on a festival weekend
+
+- **WHEN** storage passes 1 GB
+- **THEN** the app warns with per-session sizes and export shortcuts, and keeps recording until the hard cap
