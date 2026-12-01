@@ -1,0 +1,31 @@
+amends "hk:/Config.pkl"
+
+// Local hooks, installed with the toolchain via mise (`hk install`).
+// CI re-checks as backstop; `--no-verify` is forbidden (CONTRIBUTING.md).
+hooks {
+  ["pre-commit"] {
+    fix = true
+    stash = "git"
+    steps {
+      ["dart_format"] {
+        glob = List("*.dart")
+        check = "dart format --output=none --set-exit-if-changed {{files}}"
+        fix = "dart format {{files}}"
+        check_first = true
+      }
+    }
+  }
+  ["pre-push"] {
+    steps {
+      // Scoped to pushed Dart files; the full `flutter analyze`
+      // gate runs in local-ci/CI, not in the hook.
+      ["dart_analyze"] {
+        glob = List("*.dart")
+        check = "dart analyze {{files}}"
+      }
+      ["attribution"] {
+        check = "scripts/check-attribution.sh"
+      }
+    }
+  }
+}
