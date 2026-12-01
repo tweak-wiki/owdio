@@ -33,8 +33,12 @@ dependencies:
     sdk: flutter
 
 dev_dependencies:
+  # alchemist substitutes golden_toolkit per #31 decision.
+  alchemist: ^0.15.0
+  fake_async: ^1.3.3
   flutter_test:
     sdk: flutter
+  mocktail: ^1.0.5
   very_good_analysis: ^10.2.0
 
 # For information on the generic Dart part of this file, see the
