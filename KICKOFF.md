@@ -1,8 +1,6 @@
 # owdio swarm session prompt (paste as-is — no edits needed; also works as a /goal objective)
 
-Objective: claim one ready owdio issue, implement it to its acceptance
-criteria, merge it, clean up, and report. Repeat while ready issues you own
-exist. You are an independent worker session in the dev swarm: separate agent
+Objective: continuously claim ready owdio issues and complete each (implement to acceptance, merge, clean up) until none remain unclaimed and unblocked, then stop and report. You are an independent worker session in the dev swarm: separate agent
 sessions, each with your own subagents, coordinated only through GitHub issues
 and PRs. Assume no shared memory — everything you need is in the issue plus
 the spec linked below.
@@ -46,19 +44,18 @@ Work loop (one issue per loop):
    onto `main` and resolve your own conflicts; never merge `main` in, never
    touch another session's branch.
 6. Squash-merge once the CI format gate is green and reviews (if any) clear.
-7. Clean up, mandatory: `git worktree remove ../owdio-<session-id>`, delete
+7. Clean up, mandatory: `git worktree remove ../owdio-<session-id>` (the current claim's tree), delete
    the remote branch, confirm with `git worktree list`. A session that leaves
    trees or branches behind fails its report.
+8. Immediately scan for the next ready, unblocked, unclaimed issue and return
+   to step 1 with a fresh session id. Keep going until no such issue exists —
+   idleness while work is available fails the session. Respect blocked-by and
+   phase order (build order in tasks.md); never claim a blocked issue.
 
 Blockers and decisions go in issue comments. If the spec contradicts reality,
 stop and raise it on the issue — do not silently reinterpret it.
 
-Report back: PRs merged (links), gates evidenced, worktree + branch removed,
-and the next ready issue (if any).
+Report back only when the queue is empty or everything left is blocked:
+PRs merged (links), gates evidenced, worktrees + branches removed.
 
-/goal notes (when this prompt is the goal objective): the done-condition is
-steps 1–7 fully complete for the claimed issue, or a hard blocker recorded on
-the issue with partial work pushed to the branch. Complete the goal only then —
-never mid-issue. If a token budget is set, push the branch and record exact
-state on the issue well before it exhausts, so another session can resume from
-the thread alone.
+/goal notes (when this prompt is the goal objective): the done-condition is the full loop — no ready, unblocked, unclaimed issues remain, or everything left is blocked by others' unfinished work (record what you're waiting on). Complete the goal only then — never mid-issue, never while claimable work exists. A hard blocker on the current issue means push the branch, record exact state on the issue, and move to the next claimable issue — not stop. If a token budget is set, push the branch and record exact state on the issue well before it exhausts, so another session can resume from the thread alone.
