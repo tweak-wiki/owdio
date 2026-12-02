@@ -16,6 +16,8 @@
 	<string>6.0</string>
 	<key>CFBundleName</key>
 	<string>owdio</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Owdio uses the microphone only for on-device sound-level metering. No audio is recorded or transmitted.</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
