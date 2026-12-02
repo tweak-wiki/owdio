@@ -85,12 +85,17 @@ Every issue SHALL carry everything a cold agent session needs: goal, observable 
 
 ### Requirement: Claiming and coordination protocol
 
-Claiming SHALL be self-assign plus a `claimed by <session-id>` comment; exactly one owner per issue. Blocked-by governs merge order, not implementation: a session MAY claim a blocked issue to build against the blocking PR's branch (noting the base commit), but its PR merges only after the base lands. A claim with no linked PR within 24 hours goes stale and any session MAY release and re-claim it with a comment. All questions, blockers, and decisions live in issue comments — never in session-local memory — so any session can resume from the thread.
+Claiming SHALL be self-assign plus a `claimed by <session-id>` comment; exactly one owner per issue. A claim with no linked PR within 24 hours goes stale and any session MAY release and re-claim it with a comment. All questions, blockers, and decisions live in issue comments — never in session-local memory — so any session can resume from the thread.
 
 #### Scenario: Stale claim
 
 - **WHEN** 24 hours pass with no linked PR on a claimed issue
 - **THEN** another session comments release rationale, unassigns, and re-claims or returns it to the ready queue
+
+#### Scenario: Early claim against an open base branch
+
+- **WHEN** an issue is blocked by an unmerged PR
+- **THEN** a session may still claim it to implement against that PR's branch (noting the base commit), but its PR merges only after the base lands
 
 ### Requirement: Swarm PR discipline
 
