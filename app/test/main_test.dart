@@ -12,6 +12,9 @@ import 'package:owdio/src/core/storage/database.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'src/core/audio/audio_route_monitor_test.dart' show MockAudioSession;
+import 'src/core/dose/dose_alerts_controller_test.dart' show FakeAlertNotifier;
+import 'src/features/sessions/session_recorder_test.dart'
+    show FakeAudioCapture, FakeBackgroundService;
 
 MockAudioSession stubbedSession() {
   final session = MockAudioSession();
@@ -73,10 +76,10 @@ void main() {
     expect(find.text('CALIBRATED'), findsOneWidget);
   });
 
-  testWidgets('launch tolerates a missing audio channel', (tester) async {
+  testWidgets('recording tolerates a missing audio channel', (tester) async {
     SharedPreferences.setMockInitialValues({});
     // Real session whose channel throws like an Android device with no
-    // audio_session handler: launch continues without audio routing.
+    // audio_session handler: the monitor idles, recording still works.
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
           const MethodChannel('wiki.tweak.owdio/audio_session'),
@@ -89,18 +92,32 @@ void main() {
             null,
           ),
     );
-    unawaited(app.main(database: memoryDatabase()));
+    final capture = FakeAudioCapture();
+    addTearDown(capture.controller.close);
+    unawaited(
+      app.main(
+        database: memoryDatabase(),
+        notifier: FakeAlertNotifier(),
+        capture: capture,
+        background: FakeBackgroundService(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start session'));
     await tester.pumpAndSettle();
 
-    expect(find.text('owdio'), findsOneWidget);
+    expect(find.textContaining('Recording'), findsOneWidget);
+    expect(capture.started, isTrue);
   });
 
-  testWidgets('launch starts the route monitor', (tester) async {
+  testWidgets('launch leaves audio idle until recording', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final session = stubbedSession();
     unawaited(app.main(audioSession: session, database: memoryDatabase()));
     await tester.pumpAndSettle();
 
-    verify(() => session.configure()).called(1);
+    // The recorder starts the monitor per session; launch only wires it.
+    verifyNever(() => session.configure());
+    expect(find.text('Start session'), findsOneWidget);
   });
 }

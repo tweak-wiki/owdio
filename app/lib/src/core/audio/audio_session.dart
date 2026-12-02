@@ -29,6 +29,9 @@ class AudioSession {
   /// Re-asserts the session config after a route change.
   Future<void> reassert() => _channel.invokeMethod('reassert');
 
+  /// Deactivates the session so background audio stops with the session.
+  Future<void> deactivate() => _channel.invokeMethod('deactivate');
+
   /// Broadcast stream of input-route observations.
   Stream<RouteInfo> routeChanges() =>
       _routeEvents.receiveBroadcastStream().map(routeInfoFromEvent);

@@ -5,8 +5,10 @@ import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:owdio/src/core/audio/audio_capture.dart';
 import 'package:owdio/src/core/audio/audio_route_monitor.dart';
 import 'package:owdio/src/core/audio/audio_session_config.dart';
+import 'package:owdio/src/core/audio/background_service.dart';
 import 'package:owdio/src/core/calibration/calibration.dart';
 import 'package:owdio/src/core/dose/dose_alerts_controller.dart';
 import 'package:owdio/src/core/storage/database.dart';
@@ -42,6 +44,69 @@ void feedFrames(MeterController meter, int frames) {
   }
 }
 
+/// Scriptable [AudioCapture] shared with main_test's launch tests.
+class FakeAudioCapture implements AudioCapture {
+  /// Creates capture emitting [sampleRate] frames or throwing [startError].
+  FakeAudioCapture({this.sampleRate = captureSampleRate, this.startError});
+
+  @override
+  final int sampleRate;
+
+  /// Error thrown by [start], if any.
+  final Exception? startError;
+
+  /// Frames emitted so far.
+  final controller = StreamController<Float32List>.broadcast();
+
+  /// Whether [start] ran.
+  bool started = false;
+
+  /// Whether [stop] ran.
+  bool stopped = false;
+
+  @override
+  Future<Stream<Float32List>> start() async {
+    if (startError != null) {
+      throw startError!;
+    }
+    started = true;
+    return controller.stream;
+  }
+
+  @override
+  Future<void> stop() async {
+    stopped = true;
+  }
+
+  /// Emits one captured frame.
+  void emit(Float32List frame) => controller.add(frame);
+
+  /// Ends the stream (input gone).
+  Future<void> end() => controller.close();
+
+  /// Fails the stream (input error).
+  void fail(Object error) => controller.addError(error);
+}
+
+/// Recording [BackgroundService] for lifecycle tests.
+class FakeBackgroundService implements BackgroundService {
+  /// Starts requested.
+  int starts = 0;
+
+  /// Stops requested.
+  int stops = 0;
+
+  @override
+  Future<void> start({required String title, required String body}) async {
+    starts++;
+  }
+
+  @override
+  Future<void> stop() async {
+    stops++;
+  }
+}
+
 void main() {
   late MeterController meter;
   late CalibrationController calibration;
@@ -59,6 +124,7 @@ void main() {
     addTearDown(routes.close);
     when(() => session.configure()).thenAnswer((_) async {});
     when(() => session.reassert()).thenAnswer((_) async {});
+    when(() => session.deactivate()).thenAnswer((_) async {});
     when(() => session.routeChanges()).thenAnswer((_) => routes.stream);
     monitor = AudioRouteMonitor(session: session);
     addTearDown(monitor.stop);
@@ -67,14 +133,19 @@ void main() {
   SessionRecorder recordOn(
     DriftSessionRepository repo, {
     Future<int> Function()? storageBytes,
+    AudioCapture? capture,
+    BackgroundService? background,
+    DateTime Function()? clock,
   }) {
     final recorder = SessionRecorder(
       meter: meter,
       repo: repo,
       calibration: calibration,
       routes: monitor,
-      clock: () => _fixedNow,
+      clock: clock ?? () => _fixedNow,
       storageBytes: storageBytes,
+      capture: capture,
+      background: background,
     );
     addTearDown(recorder.dispose);
     return recorder;
@@ -246,5 +317,121 @@ void main() {
     // Two recorded seconds reached the tracker.
     expect(alerts.tracker.leqA.isFinite, isTrue);
     expect(alerts.dosePercent, greaterThanOrEqualTo(0));
+  });
+
+  test('capture switches the meter rate and feeds samples', () async {
+    final repo = memoryRepo();
+    final capture = FakeAudioCapture();
+    addTearDown(capture.controller.close);
+    final background = FakeBackgroundService();
+    final recorder = recordOn(repo, capture: capture, background: background);
+
+    expect(await recorder.start(), isTrue);
+    expect(capture.started, isTrue);
+    expect(background.starts, 1);
+    verify(() => session.configure()).called(1);
+
+    final pcm = sinePcm(seconds: 3, sampleRate: 16000);
+    for (var f = 0; f < 20; f++) {
+      final frame = Float32List(1600);
+      for (var j = 0; j < 1600; j++) {
+        frame[j] = pcm[f * 1600 + j];
+      }
+      capture.emit(frame);
+    }
+    await pumpEventQueue();
+    await recorder.stop();
+
+    expect(recorder.elapsedSeconds, 2);
+    expect(capture.stopped, isTrue);
+    expect(background.stops, 1);
+    verify(() => session.deactivate()).called(1);
+    final bundle = (await repo.sessionBundle(1))!;
+    expect(bundle.samples, hasLength(2));
+    expect(bundle.session.endedAt, isNotNull);
+  });
+
+  test('capture failure refuses with a mic message', () async {
+    final repo = memoryRepo();
+    final capture = FakeAudioCapture(startError: Exception('denied'));
+    addTearDown(capture.controller.close);
+    final recorder = recordOn(repo, capture: capture);
+
+    expect(await recorder.start(), isFalse);
+    expect(recorder.isRecording, isFalse);
+    expect(recorder.blockMessage, contains('Microphone'));
+    expect(await repo.sessionsNewestFirst(), isEmpty);
+    verify(() => session.deactivate()).called(1);
+  });
+
+  test('input end auto-stops with a capture marker', () async {
+    final repo = memoryRepo();
+    final capture = FakeAudioCapture();
+    addTearDown(capture.controller.close);
+    final recorder = recordOn(repo, capture: capture);
+
+    await recorder.start();
+    final frame = Float32List(1600);
+    for (var i = 0; i < 10; i++) {
+      capture.emit(frame);
+    }
+    await pumpEventQueue();
+    expect(recorder.elapsedSeconds, 1);
+
+    await capture.end();
+    for (var i = 0; i < 10; i++) {
+      await pumpEventQueue();
+    }
+    expect(recorder.isRecording, isFalse);
+    final bundle = (await repo.sessionBundle(1))!;
+    expect(bundle.session.endedAt, isNotNull);
+    expect(bundle.markers.single.kind, 'capture');
+    expect(bundle.markers.single.detail, 'input ended');
+  });
+
+  test('input error auto-stops with a capture marker', () async {
+    final repo = memoryRepo();
+    final capture = FakeAudioCapture();
+    addTearDown(capture.controller.close);
+    final recorder = recordOn(repo, capture: capture);
+
+    await recorder.start();
+    capture.fail(StateError('mic died'));
+    for (var i = 0; i < 10; i++) {
+      await pumpEventQueue();
+    }
+    expect(recorder.isRecording, isFalse);
+    final bundle = (await repo.sessionBundle(1))!;
+    expect(bundle.markers.single.detail, 'input error');
+  });
+
+  test('wall-clock lag over 5 s logs a gap marker', () async {
+    var now = _fixedNow;
+    final repo = memoryRepo();
+    final recorder = recordOn(repo, clock: () => now);
+
+    await recorder.start();
+    feedFrames(meter, 10);
+    await pumpEventQueue();
+    now = now.add(const Duration(seconds: 10));
+    feedFrames(meter, 10);
+    await pumpEventQueue();
+    await recorder.stop();
+
+    final markers = (await repo.sessionBundle(1))!.markers;
+    expect(markers.map((m) => m.kind), contains('gap'));
+    expect(markers.last.detail, '9s gap');
+  });
+
+  test('no gap marker within tolerance', () async {
+    final repo = memoryRepo();
+    final recorder = recordOn(repo);
+
+    await recorder.start();
+    feedFrames(meter, 20);
+    await pumpEventQueue();
+    await recorder.stop();
+
+    expect((await repo.sessionBundle(1))!.markers, isEmpty);
   });
 }

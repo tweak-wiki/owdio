@@ -172,7 +172,7 @@ void main() {
   });
 
   test('note needs both quiet and NC together', () async {
-    await addSeconds(ncNoteSeconds, ancMode: 'off');
+    await addSeconds(ncNoteSeconds);
     expect(alerts.ncNoteVisible, isFalse);
 
     await addSeconds(

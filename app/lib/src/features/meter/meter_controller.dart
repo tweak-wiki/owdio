@@ -4,15 +4,14 @@ import 'package:owdio/src/core/dsp/pipeline.dart';
 
 /// Owns the [LevelPipeline] behind the meter screen.
 ///
-/// The audio engine (issues #12/#13) calls [pushPcm] with each captured
-/// frame. No timers and no wall-clock live here; the pipeline is purely
-/// frame-driven.
+/// Live capture calls [pushPcm] with each frame. No timers and no
+/// wall-clock live here; the pipeline is purely frame-driven.
 class MeterController extends ChangeNotifier {
   /// Creates a controller around [pipeline], or a default [LevelPipeline].
   MeterController({LevelPipeline? pipeline})
     : _pipeline = pipeline ?? LevelPipeline();
 
-  final LevelPipeline _pipeline;
+  LevelPipeline _pipeline;
 
   /// Pushes one PCM frame through the pipeline and notifies listeners.
   ///
@@ -26,6 +25,19 @@ class MeterController extends ChangeNotifier {
   /// Applies the active calibration envelope's offset and notifies.
   void setCalibrationOffset(double offsetDb) {
     _pipeline.calibrationOffsetDb = offsetDb;
+    notifyListeners();
+  }
+
+  /// Rebuilds the pipeline for [sampleRate], keeping the offset and
+  /// clearing held values. No-op when the rate already matches.
+  void setSampleRate(int sampleRate) {
+    if (sampleRate == _pipeline.frameLength * 10) {
+      return;
+    }
+    _pipeline = LevelPipeline(
+      sampleRate: sampleRate,
+      calibrationOffsetDb: _pipeline.calibrationOffsetDb,
+    );
     notifyListeners();
   }
 
