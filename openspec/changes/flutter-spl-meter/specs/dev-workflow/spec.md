@@ -126,12 +126,12 @@ Each agent session SHALL work in its own `git worktree` (`../owdio-<session-id>`
 
 ### Requirement: Human-only device testing
 
-Agents SHALL NOT launch the iOS Simulator, Android emulators, physical devices, `flutter run`, or device-backed Patrol runs — heavyweight and operator-triggered only — and CI SHALL NOT run them either. Device verification happens on the operator's MacBook (Simulator) and Android devices, recorded on the hardware checklist.
+Agents SHALL NOT launch the iOS Simulator, Android emulators, physical devices, `flutter run`, or device-backed Patrol runs — heavyweight and operator-triggered only — and CI SHALL NOT run them either. Device verification happens on the operator's MacBook (Simulator) and Android devices, recorded on the hardware checklist. It is a release gate ONLY: no PR merge SHALL require operator hardware results, and no session SHALL idle waiting for them; merge on green CI plus static verification against platform documentation.
 
 #### Scenario: Agent needs route verification
 
 - **WHEN** an agent must verify Bluetooth-route behavior
-- **THEN** it authors the Patrol flow plus checklist steps, and the operator executes on hardware and pastes results to the issue
+- **THEN** it authors the Patrol flow plus checklist steps for the release run, verifies behavior statically against platform docs for the merge, and the operator executes on hardware at release-checklist time and pastes results to the release issue
 
 ### Requirement: hk hooks via mise
 
