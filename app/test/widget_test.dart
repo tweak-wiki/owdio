@@ -5,13 +5,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:owdio/src/core/calibration/calibration.dart';
 import 'package:owdio/src/core/dose/dose_alerts_controller.dart';
 import 'package:owdio/src/core/dsp/pipeline.dart';
+import 'package:owdio/src/core/sync/org_store.dart';
+import 'package:owdio/src/core/sync/sync_client.dart';
 import 'package:owdio/src/features/calibration/calibration_controller.dart';
 import 'package:owdio/src/features/meter/meter_controller.dart';
 import 'package:owdio/src/features/meter/meter_view.dart';
 import 'package:owdio/src/features/sessions/session_recorder.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fixtures/synthetic_pcm.dart';
 import 'src/core/dose/dose_alerts_controller_test.dart' show FakeAlertNotifier;
+import 'src/core/sync/sync_client_test.dart' show FakeSyncClient;
 import 'src/features/sessions/fakes.dart';
 
 /// Feeds one second of synthetic sine through [controller] in valid frames.
@@ -46,6 +50,8 @@ Future<void> pumpMeter(
     addTearDown(ownedAlerts.dispose);
   }
   final ownedRepo = repo ?? FakeSessionRepository();
+  SharedPreferences.setMockInitialValues({});
+  final ownedOrgs = OrgStore(await SharedPreferences.getInstance());
   final ownedRecorder =
       recorder ?? SessionRecorder(meter: controller, repo: ownedRepo);
   if (recorder == null) {
@@ -59,6 +65,8 @@ Future<void> pumpMeter(
       recorder: ownedRecorder,
       repo: ownedRepo,
       calendar: FakeCalendarService(),
+      orgs: ownedOrgs,
+      syncClient: FakeSyncClient().upload,
     ),
   );
   await tester.pump();
@@ -74,6 +82,8 @@ class MyMeterHarness extends StatelessWidget {
     required this.recorder,
     required this.repo,
     required this.calendar,
+    required this.orgs,
+    required this.syncClient,
     super.key,
   });
 
@@ -95,6 +105,12 @@ class MyMeterHarness extends StatelessWidget {
   /// Calendar access under test.
   final FakeCalendarService calendar;
 
+  /// Orgs under test.
+  final OrgStore orgs;
+
+  /// Upload transport under test.
+  final SyncClient syncClient;
+
   @override
   Widget build(BuildContext context) {
     return CupertinoApp(
@@ -105,6 +121,8 @@ class MyMeterHarness extends StatelessWidget {
         recorder: recorder,
         repo: repo,
         calendar: calendar,
+        orgs: orgs,
+        syncClient: syncClient,
       ),
     );
   }

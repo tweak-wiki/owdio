@@ -3,6 +3,8 @@ import 'package:owdio/src/core/calendar/calendar_service.dart';
 import 'package:owdio/src/core/calibration/calibration.dart';
 import 'package:owdio/src/core/dose/dose_alerts_controller.dart';
 import 'package:owdio/src/core/storage/session_repository.dart';
+import 'package:owdio/src/core/sync/org_store.dart';
+import 'package:owdio/src/core/sync/sync_client.dart';
 import 'package:owdio/src/features/calibration/calibration_controller.dart';
 import 'package:owdio/src/features/calibration/calibration_view.dart';
 import 'package:owdio/src/features/meter/meter_controller.dart';
@@ -40,6 +42,8 @@ class MeterView extends StatelessWidget {
     required this.recorder,
     required this.repo,
     required this.calendar,
+    required this.orgs,
+    required this.syncClient,
     this.shareCsv = shareCsvFile,
     super.key,
   });
@@ -62,6 +66,12 @@ class MeterView extends StatelessWidget {
   /// Gig tagging source for the history screen.
   final CalendarService calendar;
 
+  /// Orgs and associations for the history screen.
+  final OrgStore orgs;
+
+  /// Upload transport for the history screen.
+  final SyncClient syncClient;
+
   /// CSV share hook (injected in tests).
   final Future<void> Function(String csv, String filename) shareCsv;
 
@@ -76,6 +86,8 @@ class MeterView extends StatelessWidget {
               builder: (_) => SessionsListView(
                 repo: repo,
                 calendar: calendar,
+                orgs: orgs,
+                syncClient: syncClient,
                 shareCsv: shareCsv,
               ),
             ),
