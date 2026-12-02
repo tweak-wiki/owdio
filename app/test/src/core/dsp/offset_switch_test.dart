@@ -70,5 +70,35 @@ void main() {
       expect(controller.levels.instantA, closeTo(before + 6, 1e-9));
       expect(notified, isTrue);
     });
+
+    group('MeterController sample rate', () {
+      test('setSampleRate rebuilds, keeps offset, clears levels', () {
+        final controller = MeterController();
+        addTearDown(controller.dispose);
+        final pcm = sinePcm(seconds: 2);
+        for (var f = 0; f < 10; f++) {
+          controller.pushPcm(frameOf(pcm, f, 4800));
+        }
+        controller.setCalibrationOffset(6);
+        expect(controller.levels.instantA.isFinite, isTrue);
+
+        var notified = false;
+        controller
+          ..addListener(() => notified = true)
+          ..setSampleRate(16000);
+
+        expect(notified, isTrue);
+        // Fresh pipeline: silence until 1600-sample frames arrive.
+        expect(controller.levels.instantA, double.negativeInfinity);
+        final pcm16 = sinePcm(seconds: 2, sampleRate: 16000);
+        controller.pushPcm(frameOf(pcm16, 0, 1600));
+        expect(controller.levels.instantA, isNot(double.negativeInfinity));
+
+        // Same rate again: no rebuild, no notify.
+        notified = false;
+        controller.setSampleRate(16000);
+        expect(notified, isFalse);
+      });
+    });
   });
 }

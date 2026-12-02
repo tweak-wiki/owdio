@@ -1,7 +1,8 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/services.dart';
+import 'package:owdio/src/core/audio/audio_capture.dart';
 import 'package:owdio/src/core/audio/audio_route_monitor.dart';
 import 'package:owdio/src/core/audio/audio_session.dart';
+import 'package:owdio/src/core/audio/background_service.dart';
 import 'package:owdio/src/core/calendar/calendar_service.dart';
 import 'package:owdio/src/core/calibration/calibration_store.dart';
 import 'package:owdio/src/core/dose/alert_notifier.dart';
@@ -17,12 +18,14 @@ import 'package:owdio/src/features/sessions/session_recorder.dart';
 /// Entry point: audio routing, calibration, sessions, alerts, then the meter.
 ///
 /// Every calibration change re-applies the active envelope's offset to
-/// the meter pipeline. [audioSession], [database], and [notifier] are
-/// injectable for tests.
+/// the meter pipeline. [audioSession], [database], [notifier], [capture],
+/// and [background] are injectable for tests.
 Future<void> main({
   AudioSession audioSession = const AudioSession(),
   AppDatabase? database,
   AlertNotifier? notifier,
+  AudioCapture? capture,
+  BackgroundService? background,
 }) async {
   WidgetsFlutterBinding.ensureInitialized();
   final meter = MeterController();
@@ -34,12 +37,10 @@ Future<void> main({
     meter.setCalibrationOffset(calibration.state.activeOffset);
   });
   meter.setCalibrationOffset(calibration.state.activeOffset);
+  // Idle until recording: the recorder starts/stops the monitor, capture,
+  // and background service per session, so background audio runs only
+  // while a session is active.
   final monitor = AudioRouteMonitor(session: audioSession);
-  try {
-    await monitor.start();
-  } on MissingPluginException catch (_) {
-    // Android has no audio_session channel; routing lives on audio_route.
-  }
   final navigatorKey = GlobalKey<NavigatorState>();
   final alerts = DoseAlertsController(
     notifier:
@@ -66,6 +67,8 @@ Future<void> main({
     calibration: calibration,
     routes: monitor,
     alerts: alerts,
+    capture: capture ?? RecordAudioCapture(),
+    background: background ?? const MethodChannelBackgroundService(),
   );
   WidgetsBinding.instance.addObserver(_RecordingLifecycle(recorder));
   runApp(

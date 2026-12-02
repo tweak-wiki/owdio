@@ -43,4 +43,10 @@ void main() {
   test('routeChanges returns a broadcast stream of RouteInfo', () {
     expect(const AudioSession().routeChanges(), isA<Stream<RouteInfo>>());
   });
+
+  test('deactivate invokes deactivate', () async {
+    await const AudioSession().deactivate();
+    expect(calls, hasLength(1));
+    expect(calls.single.method, 'deactivate');
+  });
 }

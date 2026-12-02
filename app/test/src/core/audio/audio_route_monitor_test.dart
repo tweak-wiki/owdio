@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:owdio/src/core/audio/audio_route_monitor.dart';
@@ -21,6 +22,7 @@ void main() {
     addTearDown(routes.close);
     when(() => session.configure()).thenAnswer((_) async {});
     when(() => session.reassert()).thenAnswer((_) async {});
+    when(() => session.deactivate()).thenAnswer((_) async {});
     when(() => session.routeChanges()).thenAnswer((_) => routes.stream);
   });
 
@@ -98,5 +100,35 @@ void main() {
     await pumpEventQueue();
     verifyNever(() => session.reassert());
     expect(monitor.lastAction, isNull);
+  });
+
+  test('start idles when the channel is missing', () async {
+    when(
+      () => session.configure(),
+    ).thenThrow(MissingPluginException('no audio_session'));
+    final monitor = startMonitor();
+    await monitor.start();
+
+    expect(monitor.isMonitoring, isFalse);
+    verifyNever(() => session.routeChanges());
+  });
+
+  test('stop deactivates the session', () async {
+    final monitor = startMonitor();
+    await monitor.start();
+    await monitor.stop();
+
+    verify(() => session.deactivate()).called(1);
+  });
+
+  test('stop tolerates a missing channel', () async {
+    when(
+      () => session.deactivate(),
+    ).thenThrow(MissingPluginException('no audio_session'));
+    final monitor = startMonitor();
+    await monitor.start();
+    await monitor.stop();
+
+    expect(monitor.isMonitoring, isFalse);
   });
 }

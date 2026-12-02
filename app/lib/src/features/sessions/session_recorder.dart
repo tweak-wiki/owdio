@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:owdio/src/core/audio/audio_capture.dart';
 import 'package:owdio/src/core/audio/audio_route_monitor.dart';
+import 'package:owdio/src/core/audio/background_service.dart';
 import 'package:owdio/src/core/calibration/calibration.dart';
 import 'package:owdio/src/core/dose/dose_alerts_controller.dart';
 import 'package:owdio/src/core/storage/database.dart';
@@ -32,6 +34,8 @@ class SessionRecorder extends ChangeNotifier {
     this.calibration,
     this.routes,
     this.alerts,
+    this.capture,
+    this.background,
     DateTime Function()? clock,
     Future<int> Function()? storageBytes,
   }) : _clock = clock ?? DateTime.now,
@@ -53,6 +57,12 @@ class SessionRecorder extends ChangeNotifier {
   /// Dose alerts fed per recorded second, if any.
   final DoseAlertsController? alerts;
 
+  /// Live capture feeding the meter; null replays pushed frames (tests).
+  final AudioCapture? capture;
+
+  /// Background keep-alive; null skips platform background control.
+  final BackgroundService? background;
+
   final DateTime Function() _clock;
   final Future<int> Function() _storageBytes;
   final List<LevelSample> _samples = [];
@@ -62,9 +72,11 @@ class SessionRecorder extends ChangeNotifier {
 
   bool _recording = false;
   int? _sessionId;
+  DateTime? _startedAt;
   int _frames = 0;
   String? _lastDevice;
   CalibrationKey? _lastEnvelope;
+  StreamSubscription<Float32List>? _captureSub;
 
   /// Whether a session is recording.
   bool get isRecording => _recording;
@@ -90,7 +102,8 @@ class SessionRecorder extends ChangeNotifier {
   /// Why the last [start] was refused, or null.
   String? blockMessage;
 
-  /// Opens a session and starts sampling. False when storage is exhausted.
+  /// Opens a session and starts sampling. False when storage is exhausted
+  /// or the microphone is unavailable.
   Future<bool> start() async {
     if (_recording) {
       return true;
@@ -102,15 +115,40 @@ class SessionRecorder extends ChangeNotifier {
       notifyListeners();
       return false;
     }
+    // Capture first: no session row unless input is actually flowing.
+    Stream<Float32List>? frames;
+    try {
+      await routes?.start();
+      if (capture != null) {
+        meter.setSampleRate(capture!.sampleRate);
+        frames = await capture!.start();
+      }
+    } on Exception catch (_) {
+      await routes?.stop();
+      blockMessage =
+          'Microphone unavailable. Check permission and headset connection.';
+      notifyListeners();
+      return false;
+    }
     blockMessage = null;
     _samples.clear();
     _markers.clear();
     _frames = 0;
     _lastDevice = null;
     _lastEnvelope = null;
-    _sessionId = await repo.startSession(startedAt: _clock());
+    _startedAt = _clock();
+    _sessionId = await repo.startSession(startedAt: _startedAt!);
     alerts?.reset();
     await alerts?.ensurePermission();
+    await background?.start(
+      title: 'owdio',
+      body: 'Recording noise levels',
+    );
+    _captureSub = frames?.listen(
+      meter.pushPcm,
+      onDone: () => _autoStop('input ended'),
+      onError: (_) => _autoStop('input error'),
+    );
     _recording = true;
     meter.addListener(_onFrame);
     notifyListeners();
@@ -123,8 +161,13 @@ class SessionRecorder extends ChangeNotifier {
       return;
     }
     meter.removeListener(_onFrame);
+    await _captureSub?.cancel();
+    _captureSub = null;
+    await capture?.stop();
     await _queue;
     await repo.endSession(_sessionId!, _clock());
+    await routes?.stop();
+    await background?.stop();
     _recording = false;
     _sessionId = null;
     notifyListeners();
@@ -133,8 +176,23 @@ class SessionRecorder extends ChangeNotifier {
   @override
   void dispose() {
     meter.removeListener(_onFrame);
+    unawaited(_captureSub?.cancel());
     _chartTick.dispose();
     super.dispose();
+  }
+
+  /// Stops with a capture marker when input ends or errors mid-session.
+  Future<void> _autoStop(String detail) async {
+    if (!_recording) {
+      return;
+    }
+    await _queue;
+    await _addMarker(
+      kind: 'capture',
+      detail: detail,
+      offset: _samples.length,
+    );
+    await stop();
   }
 
   void _onFrame() {
@@ -184,6 +242,7 @@ class SessionRecorder extends ChangeNotifier {
     );
     await _markRoute(device, offset);
     await _markEnvelope(envelope, offset);
+    await _markGap(offset);
     await alerts?.addSample(
       instantA: levels.instantA,
       peakC: levels.peakC,
@@ -194,6 +253,22 @@ class SessionRecorder extends ChangeNotifier {
       _chartTick.value++;
     }
     notifyListeners();
+  }
+
+  /// Logs a marker when wall-clock time outruns recorded seconds by 5+ s.
+  ///
+  /// The human device run reads these markers as the session gap log.
+  Future<void> _markGap(int offset) async {
+    final late = _clock().difference(
+      _startedAt!.add(Duration(seconds: offset)),
+    );
+    if (late > const Duration(seconds: 5)) {
+      await _addMarker(
+        kind: 'gap',
+        detail: '${late.inSeconds}s gap',
+        offset: offset,
+      );
+    }
   }
 
   Future<void> _markRoute(String device, int offset) async {

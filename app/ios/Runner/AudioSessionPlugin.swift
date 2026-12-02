@@ -36,6 +36,13 @@ public class AudioSessionPlugin: NSObject, FlutterPlugin {
       } catch {
         result(FlutterError(code: "audio_session", message: error.localizedDescription, details: nil))
       }
+    case "deactivate":
+      do {
+        try AVAudioSession.sharedInstance().setActive(false)
+        result(nil)
+      } catch {
+        result(FlutterError(code: "audio_session", message: error.localizedDescription, details: nil))
+      }
     default:
       result(FlutterMethodNotImplemented)
     }
