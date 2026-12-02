@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:owdio/src/core/calendar/calendar_service.dart';
+import 'package:owdio/src/core/dose/dose.dart';
 import 'package:owdio/src/core/storage/session_csv.dart';
 import 'package:owdio/src/core/storage/session_repository.dart';
 import 'package:owdio/src/core/storage/session_stats.dart';
@@ -151,7 +152,16 @@ class _DetailBody extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       children: [
         SessionChart(samples: bundle.samples),
+        if (stats.dosePercent >= doseLimitPercent)
+          _OverExposureBanner(
+            uncalibratedSeconds: stats.uncalibratedSeconds,
+          ),
         const SizedBox(height: 16),
+        _StatRow(
+          label: 'Noise dose',
+          value: '${stats.dosePercent.toStringAsFixed(0)}% of daily',
+        ),
+        _StatRow(label: 'HSE band', value: stats.hseBand.description),
         _StatRow(label: 'Duration', value: _duration(stats.duration)),
         _StatRow(
           label: 'Overall LAeq',
@@ -222,6 +232,37 @@ class _StatRow extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [Text(label), Text(value)],
+      ),
+    );
+  }
+}
+
+/// Over-exposure banner, qualified when any second was uncalibrated.
+class _OverExposureBanner extends StatelessWidget {
+  /// Creates the banner for [uncalibratedSeconds].
+  const _OverExposureBanner({required this.uncalibratedSeconds});
+
+  /// Seconds recorded without a calibration offset.
+  final int uncalibratedSeconds;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: CupertinoColors.systemRed.withValues(alpha: 0.15),
+      padding: const EdgeInsets.all(8),
+      child: Row(
+        children: [
+          const Icon(CupertinoIcons.exclamationmark_octagon),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Text(
+              uncalibratedSeconds == 0
+                  ? 'Daily noise dose reached in this session'
+                  : 'UNCALIBRATED — daily noise dose reached '
+                        'in this session',
+            ),
+          ),
+        ],
       ),
     );
   }

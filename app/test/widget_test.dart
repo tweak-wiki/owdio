@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:owdio/src/core/calibration/calibration.dart';
+import 'package:owdio/src/core/dose/dose_alerts_controller.dart';
 import 'package:owdio/src/core/dsp/pipeline.dart';
 import 'package:owdio/src/features/calibration/calibration_controller.dart';
 import 'package:owdio/src/features/meter/meter_controller.dart';
@@ -10,6 +11,7 @@ import 'package:owdio/src/features/meter/meter_view.dart';
 import 'package:owdio/src/features/sessions/session_recorder.dart';
 
 import 'fixtures/synthetic_pcm.dart';
+import 'src/core/dose/dose_alerts_controller_test.dart' show FakeAlertNotifier;
 import 'src/features/sessions/fakes.dart';
 
 /// Feeds one second of synthetic sine through [controller] in valid frames.
@@ -30,12 +32,18 @@ Future<void> pumpMeter(
   WidgetTester tester,
   MeterController controller, {
   CalibrationController? calibration,
+  DoseAlertsController? alerts,
   SessionRecorder? recorder,
   FakeSessionRepository? repo,
 }) async {
   final ownedCalibration = calibration ?? CalibrationController();
   if (calibration == null) {
     addTearDown(ownedCalibration.dispose);
+  }
+  final ownedAlerts =
+      alerts ?? DoseAlertsController(notifier: FakeAlertNotifier());
+  if (alerts == null) {
+    addTearDown(ownedAlerts.dispose);
   }
   final ownedRepo = repo ?? FakeSessionRepository();
   final ownedRecorder =
@@ -47,6 +55,7 @@ Future<void> pumpMeter(
     MyMeterHarness(
       controller: controller,
       calibration: ownedCalibration,
+      alerts: ownedAlerts,
       recorder: ownedRecorder,
       repo: ownedRepo,
       calendar: FakeCalendarService(),
@@ -61,6 +70,7 @@ class MyMeterHarness extends StatelessWidget {
   const MyMeterHarness({
     required this.controller,
     required this.calibration,
+    required this.alerts,
     required this.recorder,
     required this.repo,
     required this.calendar,
@@ -72,6 +82,9 @@ class MyMeterHarness extends StatelessWidget {
 
   /// Calibration state under test.
   final CalibrationController calibration;
+
+  /// Dose alerts under test.
+  final DoseAlertsController alerts;
 
   /// Recording state under test.
   final SessionRecorder recorder;
@@ -88,6 +101,7 @@ class MyMeterHarness extends StatelessWidget {
       home: MeterView(
         controller: controller,
         calibration: calibration,
+        alerts: alerts,
         recorder: recorder,
         repo: repo,
         calendar: calendar,
@@ -107,6 +121,28 @@ CalibrationController calibratedController({required bool expired}) {
     ),
   );
   return controller;
+}
+
+DoseAlertsController alertsController() {
+  final alerts = DoseAlertsController(notifier: FakeAlertNotifier());
+  addTearDown(alerts.dispose);
+  return alerts;
+}
+
+Future<void> addDoseSeconds(
+  DoseAlertsController alerts,
+  int count, {
+  double instantA = 100,
+  bool calibrated = true,
+}) async {
+  for (var i = 0; i < count; i++) {
+    await alerts.addSample(
+      instantA: instantA,
+      peakC: 90,
+      ancMode: 'off',
+      calibrated: calibrated,
+    );
+  }
 }
 
 void main() {
@@ -280,5 +316,83 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Storage is full'), findsOneWidget);
+  });
+
+  testWidgets('dose chip tracks live dose and HSE band', (tester) async {
+    final controller = MeterController();
+    addTearDown(controller.dispose);
+    final alerts = alertsController();
+
+    await pumpMeter(tester, controller, alerts: alerts);
+    expect(find.text('Dose 0% · HSE below 80'), findsOneWidget);
+
+    await addDoseSeconds(alerts, 450);
+    await tester.pump();
+    expect(find.text('Dose 50% · HSE 85+'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(
+        'Noise dose 50 percent. Above HSE upper action value (85 dBA)',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('uncalibrated over-exposure links calibration', (tester) async {
+    final controller = MeterController();
+    addTearDown(controller.dispose);
+    final alerts = alertsController();
+
+    await pumpMeter(tester, controller, alerts: alerts);
+    await addDoseSeconds(alerts, 900, calibrated: false);
+    await tester.pump();
+
+    expect(
+      find.text('UNCALIBRATED — daily noise dose reached'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Calibrate').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Headset envelope'), findsOneWidget);
+  });
+
+  testWidgets('calibrated over-exposure has no calibration link', (
+    tester,
+  ) async {
+    final controller = MeterController();
+    addTearDown(controller.dispose);
+    final alerts = alertsController();
+
+    await pumpMeter(
+      tester,
+      controller,
+      calibration: calibratedController(expired: false),
+      alerts: alerts,
+    );
+    await addDoseSeconds(alerts, 900);
+    await tester.pump();
+
+    expect(find.text('Daily noise dose reached'), findsOneWidget);
+    // Only the navigation-bar Calibrate button exists.
+    expect(find.text('Calibrate'), findsOneWidget);
+  });
+
+  testWidgets('attenuation note shows after quiet NC minutes', (tester) async {
+    final controller = MeterController();
+    addTearDown(controller.dispose);
+    final alerts = alertsController();
+
+    await pumpMeter(tester, controller, alerts: alerts);
+    expect(find.textContaining('may be louder'), findsNothing);
+
+    for (var i = 0; i < 600; i++) {
+      await alerts.addSample(
+        instantA: 70,
+        peakC: 80,
+        ancMode: 'noiseCancellation',
+        calibrated: true,
+      );
+    }
+    await tester.pump();
+    expect(find.textContaining('may be louder'), findsOneWidget);
   });
 }

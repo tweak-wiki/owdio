@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:owdio/src/core/storage/database.dart';
 import 'package:owdio/src/features/sessions/session_detail_view.dart';
 
 import 'fakes.dart';
@@ -129,5 +130,45 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Calendar events'), findsOneWidget);
+  });
+
+  testWidgets('detail shows dose and HSE band', (tester) async {
+    final repo = FakeSessionRepository();
+    final id = repo.seedEnded();
+    await pumpDetail(tester, repo: repo, sessionId: id);
+
+    expect(find.text('Noise dose'), findsOneWidget);
+    expect(find.text('HSE band'), findsOneWidget);
+    expect(find.textContaining('% of daily'), findsOneWidget);
+  });
+
+  testWidgets('over-exposed session shows the banner', (tester) async {
+    final repo = FakeSessionRepository();
+    final id = await repo.startSession(startedAt: DateTime.utc(2026));
+    // 950 s at 100 dBA clears 100% dose.
+    await repo.appendSamples(
+      id,
+      [
+        for (var i = 0; i < 950; i++)
+          LevelSamplesCompanion.insert(
+            sessionId: id,
+            offsetSeconds: i,
+            instantA: 100,
+            leq: 100,
+            peakC: 110,
+            device: 'BluetoothHFP',
+            ancMode: 'off',
+            calibrated: false,
+            offsetDb: 0,
+          ),
+      ],
+    );
+    await repo.endSession(id, DateTime.utc(2026, 0, 1, 0, 15, 50));
+    await pumpDetail(tester, repo: repo, sessionId: id);
+
+    expect(
+      find.text('UNCALIBRATED — daily noise dose reached in this session'),
+      findsOneWidget,
+    );
   });
 }

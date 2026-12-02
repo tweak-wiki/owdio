@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:owdio/src/core/calendar/calendar_service.dart';
 import 'package:owdio/src/core/calibration/calibration.dart';
+import 'package:owdio/src/core/dose/dose_alerts_controller.dart';
 import 'package:owdio/src/core/storage/session_repository.dart';
 import 'package:owdio/src/features/calibration/calibration_controller.dart';
 import 'package:owdio/src/features/calibration/calibration_view.dart';
@@ -35,6 +36,7 @@ class MeterView extends StatelessWidget {
   const MeterView({
     required this.controller,
     required this.calibration,
+    required this.alerts,
     required this.recorder,
     required this.repo,
     required this.calendar,
@@ -47,6 +49,9 @@ class MeterView extends StatelessWidget {
 
   /// Calibration state driving the badge and the calibration screen.
   final CalibrationController calibration;
+
+  /// Dose alerts driving the dose chip and banners.
+  final DoseAlertsController alerts;
 
   /// Recording state driving the recording panel.
   final SessionRecorder recorder;
@@ -93,7 +98,7 @@ class MeterView extends StatelessWidget {
       ),
       child: SafeArea(
         child: ListenableBuilder(
-          listenable: Listenable.merge([controller, calibration]),
+          listenable: Listenable.merge([controller, calibration, alerts]),
           builder: (context, _) {
             final levels = controller.levels;
             return Padding(
@@ -102,6 +107,20 @@ class MeterView extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _CalibrationBadge(state: calibration.state),
+                  _DoseChip(alerts: alerts),
+                  if (alerts.overExposed)
+                    _OverExposureBanner(
+                      calibrated: calibration.state.isActiveCalibrated,
+                      onCalibrate: () => Navigator.of(context).push(
+                        CupertinoPageRoute<void>(
+                          builder: (_) => CalibrationView(
+                            controller: calibration,
+                            meter: controller,
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (alerts.ncNoteVisible) const _NcNote(),
                   const SizedBox(height: 24),
                   _LevelRow(
                     title: 'Instant',
@@ -216,6 +235,101 @@ class _CalibrationBadge extends StatelessWidget {
           Text(text),
         ],
       ),
+    );
+  }
+}
+
+/// Live dose chip: percent of the NIOSH allowance plus the HSE band.
+class _DoseChip extends StatelessWidget {
+  /// Creates the chip over [alerts].
+  const _DoseChip({required this.alerts});
+
+  /// Dose state to summarize.
+  final DoseAlertsController alerts;
+
+  @override
+  Widget build(BuildContext context) {
+    final dose = alerts.dosePercent;
+    final text = 'Dose ${dose.toStringAsFixed(0)}% · ${alerts.hseBand.label}';
+    return Semantics(
+      label:
+          'Noise dose ${dose.toStringAsFixed(0)} percent. '
+          '${alerts.hseBand.description}',
+      excludeSemantics: true,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(CupertinoIcons.gauge),
+          const SizedBox(width: 4),
+          Text(text),
+        ],
+      ),
+    );
+  }
+}
+
+/// Over-exposure banner with a calibration link when uncalibrated.
+class _OverExposureBanner extends StatelessWidget {
+  /// Creates the banner; [onCalibrate] opens the calibration flow.
+  const _OverExposureBanner({
+    required this.calibrated,
+    required this.onCalibrate,
+  });
+
+  /// Whether the active envelope is calibrated.
+  final bool calibrated;
+
+  /// Opens guided calibration.
+  final VoidCallback onCalibrate;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: CupertinoColors.systemRed.withValues(alpha: 0.15),
+      padding: const EdgeInsets.all(8),
+      child: Row(
+        children: [
+          const Icon(CupertinoIcons.exclamationmark_octagon),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Text(
+              calibrated
+                  ? 'Daily noise dose reached'
+                  : 'UNCALIBRATED — daily noise dose reached',
+            ),
+          ),
+          if (!calibrated)
+            CupertinoButton(
+              padding: EdgeInsets.zero,
+              onPressed: onCalibrate,
+              child: const Text('Calibrate'),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Persistent note: NC attenuates the mic reading, not necessarily the room.
+class _NcNote extends StatelessWidget {
+  /// Creates the note.
+  const _NcNote();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(CupertinoIcons.info),
+        SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            'Noise Cancellation attenuates the mic reading — '
+            'the room may be louder',
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ],
     );
   }
 }
