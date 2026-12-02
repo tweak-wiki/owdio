@@ -12,6 +12,15 @@ public class AudioSessionPlugin: NSObject, FlutterPlugin {
 
   public static func register(with registrar: FlutterPluginRegistrar) {
     let instance = AudioSessionPlugin()
+    // Once per plugin lifetime: NotificationCenter does not dedupe, so
+    // observing here (not in applyConfiguration) keeps exactly one
+    // routeChanged call per OS notification across reasserts.
+    NotificationCenter.default.addObserver(
+      instance,
+      selector: #selector(routeChanged(_:)),
+      name: AVAudioSession.routeChangeNotification,
+      object: AVAudioSession.sharedInstance()
+    )
     let methods = FlutterMethodChannel(name: channel, binaryMessenger: registrar.messenger())
     registrar.addMethodCallDelegate(instance, channel: methods)
     let routes = FlutterEventChannel(name: routeChannel, binaryMessenger: registrar.messenger())
@@ -40,12 +49,6 @@ public class AudioSessionPlugin: NSObject, FlutterPlugin {
       options: [.allowBluetooth, .allowBluetoothA2DP, .defaultToSpeaker]
     )
     try session.setActive(true)
-    NotificationCenter.default.addObserver(
-      self,
-      selector: #selector(routeChanged(_:)),
-      name: AVAudioSession.routeChangeNotification,
-      object: session
-    )
   }
 
   @objc private func routeChanged(_ note: Notification) {
