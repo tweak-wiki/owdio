@@ -8,6 +8,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:owdio/src/core/audio/audio_route_monitor.dart';
 import 'package:owdio/src/core/audio/audio_session_config.dart';
 import 'package:owdio/src/core/calibration/calibration.dart';
+import 'package:owdio/src/core/dose/dose_alerts_controller.dart';
 import 'package:owdio/src/core/storage/database.dart';
 import 'package:owdio/src/core/storage/session_repository.dart';
 import 'package:owdio/src/features/calibration/calibration_controller.dart';
@@ -16,6 +17,8 @@ import 'package:owdio/src/features/sessions/session_recorder.dart';
 
 import '../../../fixtures/synthetic_pcm.dart';
 import '../../core/audio/audio_route_monitor_test.dart' show MockAudioSession;
+import '../../core/dose/dose_alerts_controller_test.dart'
+    show FakeAlertNotifier;
 
 final _fixedNow = DateTime.utc(2026, 11, 30, 20);
 
@@ -218,5 +221,30 @@ void main() {
     expect(sample.device, 'unknown');
     expect(sample.calibrated, isFalse);
     expect(sample.offsetDb, 0);
+  });
+
+  test('recording feeds dose alerts and requests permission', () async {
+    final repo = memoryRepo();
+    final notifier = FakeAlertNotifier();
+    final alerts = DoseAlertsController(notifier: notifier);
+    addTearDown(alerts.dispose);
+    final recorder = SessionRecorder(
+      meter: meter,
+      repo: repo,
+      calibration: calibration,
+      alerts: alerts,
+      clock: () => _fixedNow,
+    );
+    addTearDown(recorder.dispose);
+
+    await recorder.start();
+    expect(notifier.permissionRequests, 1);
+    feedFrames(meter, 20);
+    await pumpEventQueue();
+    await recorder.stop();
+
+    // Two recorded seconds reached the tracker.
+    expect(alerts.tracker.leqA.isFinite, isTrue);
+    expect(alerts.dosePercent, greaterThanOrEqualTo(0));
   });
 }

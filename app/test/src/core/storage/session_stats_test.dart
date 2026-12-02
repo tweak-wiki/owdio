@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:owdio/src/core/dose/dose.dart';
 import 'package:owdio/src/core/storage/database.dart';
 import 'package:owdio/src/core/storage/session_repository.dart';
 import 'package:owdio/src/core/storage/session_stats.dart';
@@ -99,5 +100,21 @@ void main() {
       stats.envelopes,
       {'BluetoothHFP / noiseCancellation', 'BuiltInMic / unknown'},
     );
+  });
+
+  test('dose and HSE band derive from instants', () {
+    final stats = summarizeSession(
+      bundleOf(
+        samples: [
+          for (var i = 0; i < 900; i++) sample(offset: i, instantA: 100),
+        ],
+      ),
+    );
+    expect(stats.dosePercent, closeTo(100, 1));
+    expect(stats.hseBand, HseBand.aboveUpper);
+
+    final mid = summarizeSession(bundleOf(samples: [sample(instantA: 82)]));
+    expect(mid.dosePercent, closeTo(50 / 28800, 1e-12));
+    expect(mid.hseBand, HseBand.between);
   });
 }

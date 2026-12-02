@@ -4,21 +4,25 @@ import 'package:owdio/src/core/audio/audio_route_monitor.dart';
 import 'package:owdio/src/core/audio/audio_session.dart';
 import 'package:owdio/src/core/calendar/calendar_service.dart';
 import 'package:owdio/src/core/calibration/calibration_store.dart';
+import 'package:owdio/src/core/dose/alert_notifier.dart';
+import 'package:owdio/src/core/dose/dose_alerts_controller.dart';
 import 'package:owdio/src/core/storage/database.dart';
 import 'package:owdio/src/core/storage/session_repository.dart';
 import 'package:owdio/src/features/calibration/calibration_controller.dart';
+import 'package:owdio/src/features/calibration/calibration_view.dart';
 import 'package:owdio/src/features/meter/meter_controller.dart';
 import 'package:owdio/src/features/meter/meter_view.dart';
 import 'package:owdio/src/features/sessions/session_recorder.dart';
 
-/// Entry point: audio routing, calibration, sessions, then the meter.
+/// Entry point: audio routing, calibration, sessions, alerts, then the meter.
 ///
 /// Every calibration change re-applies the active envelope's offset to
-/// the meter pipeline. [audioSession] and [database] are injectable for
-/// tests.
+/// the meter pipeline. [audioSession], [database], and [notifier] are
+/// injectable for tests.
 Future<void> main({
   AudioSession audioSession = const AudioSession(),
   AppDatabase? database,
+  AlertNotifier? notifier,
 }) async {
   WidgetsFlutterBinding.ensureInitialized();
   final meter = MeterController();
@@ -36,12 +40,32 @@ Future<void> main({
   } on MissingPluginException catch (_) {
     // Android has no audio_session channel; routing lives on audio_route.
   }
+  final navigatorKey = GlobalKey<NavigatorState>();
+  final alerts = DoseAlertsController(
+    notifier:
+        notifier ??
+        LocalAlertNotifier(
+          onTap: (payload) {
+            if (payload == calibratePayload) {
+              navigatorKey.currentState?.push(
+                CupertinoPageRoute<void>(
+                  builder: (_) => CalibrationView(
+                    controller: calibration,
+                    meter: meter,
+                  ),
+                ),
+              );
+            }
+          },
+        ),
+  );
   final repo = DriftSessionRepository(database ?? AppDatabase());
   final recorder = SessionRecorder(
     meter: meter,
     repo: repo,
     calibration: calibration,
     routes: monitor,
+    alerts: alerts,
   );
   WidgetsBinding.instance.addObserver(_RecordingLifecycle(recorder));
   runApp(
@@ -52,6 +76,8 @@ Future<void> main({
       recorder: recorder,
       repo: repo,
       calendar: DeviceCalendarService(),
+      alerts: alerts,
+      navigatorKey: navigatorKey,
     ),
   );
 }
@@ -81,6 +107,8 @@ class MyApp extends StatelessWidget {
     required this.recorder,
     required this.repo,
     required this.calendar,
+    required this.alerts,
+    required this.navigatorKey,
     super.key,
   });
 
@@ -105,12 +133,20 @@ class MyApp extends StatelessWidget {
   /// Calendar access owned for the lifetime of the app.
   final CalendarService calendar;
 
+  /// Dose alerts owned for the lifetime of the app.
+  final DoseAlertsController alerts;
+
+  /// Root navigator for notification-tap routes.
+  final GlobalKey<NavigatorState> navigatorKey;
+
   @override
   Widget build(BuildContext context) {
     return CupertinoApp(
+      navigatorKey: navigatorKey,
       home: MeterView(
         controller: controller,
         calibration: calibration,
+        alerts: alerts,
         recorder: recorder,
         repo: repo,
         calendar: calendar,

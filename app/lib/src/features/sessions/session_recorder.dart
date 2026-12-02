@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:owdio/src/core/audio/audio_route_monitor.dart';
 import 'package:owdio/src/core/calibration/calibration.dart';
+import 'package:owdio/src/core/dose/dose_alerts_controller.dart';
 import 'package:owdio/src/core/storage/database.dart';
 import 'package:owdio/src/core/storage/session_repository.dart';
 import 'package:owdio/src/features/calibration/calibration_controller.dart';
@@ -30,6 +31,7 @@ class SessionRecorder extends ChangeNotifier {
     required this.repo,
     this.calibration,
     this.routes,
+    this.alerts,
     DateTime Function()? clock,
     Future<int> Function()? storageBytes,
   }) : _clock = clock ?? DateTime.now,
@@ -47,6 +49,9 @@ class SessionRecorder extends ChangeNotifier {
 
   /// Route snapshots; null records `unknown` devices.
   final AudioRouteMonitor? routes;
+
+  /// Dose alerts fed per recorded second, if any.
+  final DoseAlertsController? alerts;
 
   final DateTime Function() _clock;
   final Future<int> Function() _storageBytes;
@@ -104,6 +109,8 @@ class SessionRecorder extends ChangeNotifier {
     _lastDevice = null;
     _lastEnvelope = null;
     _sessionId = await repo.startSession(startedAt: _clock());
+    alerts?.reset();
+    await alerts?.ensurePermission();
     _recording = true;
     meter.addListener(_onFrame);
     notifyListeners();
@@ -177,6 +184,12 @@ class SessionRecorder extends ChangeNotifier {
     );
     await _markRoute(device, offset);
     await _markEnvelope(envelope, offset);
+    await alerts?.addSample(
+      instantA: levels.instantA,
+      peakC: levels.peakC,
+      ancMode: state?.active.mode.name ?? AncMode.unknown.name,
+      calibrated: state?.isActiveCalibrated ?? false,
+    );
     if (appResumed) {
       _chartTick.value++;
     }
