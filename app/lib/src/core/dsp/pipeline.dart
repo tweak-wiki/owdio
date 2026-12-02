@@ -27,7 +27,11 @@ class LevelPipeline {
        _ring = Float64List(_leqWindow);
 
   /// Offset in dB added to every dB output.
-  final double calibrationOffsetDb;
+  ///
+  /// Mutable so envelope switches apply without rebuilding the pipeline.
+  /// Held maxima track the un-offset stream, so every output (holds
+  /// included) always reflects the current offset.
+  double calibrationOffsetDb;
   final int _frameLength;
   final double _alpha;
   final AFilter _aFilter;
@@ -57,8 +61,8 @@ class LevelPipeline {
     return _db10(_sum / _count) + calibrationOffsetDb;
   }
 
-  /// Maximum [instantA] since reset.
-  double get maxHold => _maxHold;
+  /// Maximum [instantA] since reset, under the current offset.
+  double get maxHold => _maxHold + calibrationOffsetDb;
 
   /// Maximum C-weighted peak magnitude since reset, plus offset.
   double get peakC => _peakLinear <= 0
@@ -103,7 +107,9 @@ class LevelPipeline {
     _ring[_head] = energy;
     _sum += energy;
     _head = (_head + 1) % _leqWindow;
-    final instant = instantA;
+    // Raw (un-offset) instant: the offset is applied in the getter, so
+    // envelope switches re-render held values consistently.
+    final instant = _db10(_meanSquare);
     if (instant > _maxHold) {
       _maxHold = instant;
     }
