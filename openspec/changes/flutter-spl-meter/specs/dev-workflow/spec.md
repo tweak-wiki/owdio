@@ -85,7 +85,7 @@ Every issue SHALL carry everything a cold agent session needs: goal, observable 
 
 ### Requirement: Claiming and coordination protocol
 
-Claiming SHALL be self-assign plus a `claimed by <session-id>` comment; exactly one owner per issue. A claim with no linked PR within 24 hours goes stale and any session MAY release and re-claim it with a comment. All questions, blockers, and decisions live in issue comments — never in session-local memory — so any session can resume from the thread.
+Claiming SHALL be self-assign plus a `claimed by <session-id>` comment; exactly one owner per issue. Blocked-by governs merge order, not implementation: a session MAY claim a blocked issue to build against the blocking PR's branch (noting the base commit), but its PR merges only after the base lands. A claim with no linked PR within 24 hours goes stale and any session MAY release and re-claim it with a comment. All questions, blockers, and decisions live in issue comments — never in session-local memory — so any session can resume from the thread.
 
 #### Scenario: Stale claim
 
