@@ -23,6 +23,8 @@ jobs:
       # back to the latest language version and disagrees with local runs.
       - run: flutter pub get
         working-directory: app
+      - run: dart pub get
+        working-directory: server
       - run: dart format --output=none --set-exit-if-changed .
 
   report:
