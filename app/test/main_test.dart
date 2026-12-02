@@ -1,14 +1,29 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:owdio/main.dart' as app;
+import 'package:owdio/src/core/audio/audio_session_config.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'src/core/audio/audio_route_monitor_test.dart' show MockAudioSession;
+
+MockAudioSession stubbedSession() {
+  final session = MockAudioSession();
+  when(() => session.configure()).thenAnswer((_) async {});
+  when(() => session.reassert()).thenAnswer((_) async {});
+  when(
+    () => session.routeChanges(),
+  ).thenAnswer((_) => const Stream<RouteInfo>.empty());
+  return session;
+}
 
 void main() {
   testWidgets('main launches the meter screen', (tester) async {
     SharedPreferences.setMockInitialValues({});
-    unawaited(app.main());
+    unawaited(app.main(audioSession: stubbedSession()));
     await tester.pumpAndSettle();
 
     expect(find.text('owdio'), findsOneWidget);
@@ -24,20 +39,53 @@ void main() {
   testWidgets('persisted offset applies to the meter at launch', (
     tester,
   ) async {
-    const key = {'model': '', 'mode': 'unknown'};
     SharedPreferences.setMockInitialValues({
       'calibration.records.v1': jsonEncode({
-        jsonEncode(key): {
+        jsonEncode(const {'model': '', 'mode': 'unknown'}): {
           'offsetDb': 10.0,
           'method': 'manual',
           'calibratedAt': DateTime.now().toUtc().toIso8601String(),
         },
       }),
-      'calibration.active.v1': jsonEncode(key),
+      'calibration.active.v1': jsonEncode(const {
+        'model': '',
+        'mode': 'unknown',
+      }),
     });
-    unawaited(app.main());
+    unawaited(app.main(audioSession: stubbedSession()));
     await tester.pumpAndSettle();
 
     expect(find.text('CALIBRATED'), findsOneWidget);
+  });
+
+  testWidgets('launch tolerates a missing audio channel', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    // Real session whose channel throws like an Android device with no
+    // audio_session handler: launch continues without audio routing.
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('wiki.tweak.owdio/audio_session'),
+          (_) async => throw MissingPluginException('no audio_session'),
+        );
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            const MethodChannel('wiki.tweak.owdio/audio_session'),
+            null,
+          ),
+    );
+    unawaited(app.main());
+    await tester.pumpAndSettle();
+
+    expect(find.text('owdio'), findsOneWidget);
+  });
+
+  testWidgets('launch starts the route monitor', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final session = stubbedSession();
+    unawaited(app.main(audioSession: session));
+    await tester.pumpAndSettle();
+
+    verify(() => session.configure()).called(1);
   });
 }
