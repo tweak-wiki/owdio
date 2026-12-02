@@ -1,4 +1,7 @@
 import 'package:flutter/cupertino.dart';
+import 'package:owdio/src/core/calibration/calibration.dart';
+import 'package:owdio/src/features/calibration/calibration_controller.dart';
+import 'package:owdio/src/features/calibration/calibration_view.dart';
 import 'package:owdio/src/features/meter/meter_controller.dart';
 
 /// Formats a level in decibels; non-finite values render as an em dash.
@@ -26,20 +29,39 @@ String levelSemanticsLabel({
 /// capture land in issues #12/#13/#16.
 class MeterView extends StatelessWidget {
   /// Creates the meter screen showing [controller]'s levels.
-  const MeterView({required this.controller, super.key});
+  const MeterView({
+    required this.controller,
+    required this.calibration,
+    super.key,
+  });
 
   /// Meter state this view listens to.
   final MeterController controller;
 
+  /// Calibration state driving the badge and the calibration screen.
+  final CalibrationController calibration;
+
   @override
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
-      navigationBar: const CupertinoNavigationBar(
-        middle: Text('owdio'),
+      navigationBar: CupertinoNavigationBar(
+        middle: const Text('owdio'),
+        trailing: CupertinoButton(
+          padding: EdgeInsets.zero,
+          onPressed: () => Navigator.of(context).push(
+            CupertinoPageRoute<void>(
+              builder: (_) => CalibrationView(
+                controller: calibration,
+                meter: controller,
+              ),
+            ),
+          ),
+          child: const Text('Calibrate'),
+        ),
       ),
       child: SafeArea(
         child: ListenableBuilder(
-          listenable: controller,
+          listenable: Listenable.merge([controller, calibration]),
           builder: (context, _) {
             final levels = controller.levels;
             return Padding(
@@ -47,7 +69,7 @@ class MeterView extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const _UncalibratedBadge(),
+                  _CalibrationBadge(state: calibration.state),
                   const SizedBox(height: 24),
                   _LevelRow(
                     title: 'Instant',
@@ -128,19 +150,39 @@ class _LevelRow extends StatelessWidget {
   }
 }
 
-class _UncalibratedBadge extends StatelessWidget {
-  const _UncalibratedBadge();
+/// Calibration status badge: text plus icon, never color-only.
+class _CalibrationBadge extends StatelessWidget {
+  /// Creates the badge for [state].
+  const _CalibrationBadge({required this.state});
+
+  /// Calibration state to summarize.
+  final CalibrationState state;
 
   @override
   Widget build(BuildContext context) {
-    // Text plus icon: the warning is never color-only.
-    return const Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(CupertinoIcons.exclamationmark_triangle),
-        SizedBox(width: 4),
-        Text('UNCALIBRATED'),
-      ],
+    final record = state.activeRecord;
+    final IconData icon;
+    final String text;
+    if (record == null) {
+      icon = CupertinoIcons.exclamationmark_triangle;
+      text = 'UNCALIBRATED';
+    } else if (record.isExpired(DateTime.now())) {
+      icon = CupertinoIcons.clock;
+      text = 'RECALIBRATE';
+    } else {
+      icon = CupertinoIcons.checkmark_seal;
+      text = 'CALIBRATED';
+    }
+    return Semantics(
+      label: 'Calibration status: $text. ${state.active.label}',
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon),
+          const SizedBox(width: 4),
+          Text(text),
+        ],
+      ),
     );
   }
 }

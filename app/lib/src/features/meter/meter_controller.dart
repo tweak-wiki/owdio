@@ -23,6 +23,12 @@ class MeterController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Applies the active calibration envelope's offset and notifies.
+  void setCalibrationOffset(double offsetDb) {
+    _pipeline.calibrationOffsetDb = offsetDb;
+    notifyListeners();
+  }
+
   /// The latest computed levels.
   SplLevels get levels => _pipeline.snapshot();
 

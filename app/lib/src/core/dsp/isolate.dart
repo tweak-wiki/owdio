@@ -52,6 +52,20 @@ class PipelineIsolate {
     return completer.future;
   }
 
+  /// Updates the worker pipeline's calibration offset.
+  ///
+  /// Port messages serialize, so this never interleaves with [process].
+  Future<void> setCalibrationOffset(double offsetDb) {
+    final reply = ReceivePort();
+    final done = Completer<void>();
+    reply.listen((message) {
+      reply.close();
+      done.complete();
+    });
+    _send.send([offsetDb, reply.sendPort]);
+    return done.future;
+  }
+
   /// Stops the worker isolate.
   void dispose() {
     _isolate.kill();
@@ -68,10 +82,17 @@ void _entry(List<Object?> args) {
   init.send(inbox.sendPort);
   inbox.listen((message) {
     final parts = message! as List<Object?>;
-    final frame = (parts[0]! as TransferableTypedData)
+    final reply = parts[1]! as SendPort;
+    final first = parts[0];
+    if (first is double) {
+      pipeline.calibrationOffsetDb = first;
+      reply.send(pipeline.snapshot());
+      return;
+    }
+    final frame = (first! as TransferableTypedData)
         .materialize()
         .asFloat32List();
     pipeline.pushFrame(frame);
-    (parts[1]! as SendPort).send(pipeline.snapshot());
+    reply.send(pipeline.snapshot());
   });
 }
