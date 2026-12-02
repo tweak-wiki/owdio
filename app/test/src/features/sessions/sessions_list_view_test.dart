@@ -1,0 +1,110 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:owdio/src/core/storage/session_repository.dart';
+import 'package:owdio/src/features/sessions/sessions_list_view.dart';
+
+import 'fakes.dart';
+
+Future<void> pumpList(
+  WidgetTester tester, {
+  required FakeSessionRepository repo,
+  required FakeCalendarService calendar,
+  Future<void> Function(String csv, String filename)? shareCsv,
+}) async {
+  await tester.pumpWidget(
+    CupertinoApp(
+      home: SessionsListView(
+        repo: repo,
+        calendar: calendar,
+        shareCsv: shareCsv ?? (csv, name) async {},
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('empty history invites recording', (tester) async {
+    await pumpList(
+      tester,
+      repo: FakeSessionRepository(),
+      calendar: FakeCalendarService(),
+    );
+    expect(
+      find.text('No sessions yet — start one from the meter.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('rows show gig, duration, and recording state', (tester) async {
+    final repo = FakeSessionRepository();
+    final gigged = repo.seedEnded(gigTitle: 'Friday set');
+    final open = await repo.startSession(startedAt: DateTime.utc(2026, 12));
+    await pumpList(tester, repo: repo, calendar: FakeCalendarService());
+
+    expect(find.text('Friday set'), findsOneWidget);
+    expect(find.text('2s · 2026-11-30'), findsOneWidget);
+    expect(find.text('Session $open'), findsOneWidget);
+    expect(find.textContaining('Recording…'), findsOneWidget);
+    expect(gigged, isNot(open));
+  });
+
+  testWidgets('storage banner warns with per-session sizes', (tester) async {
+    final repo = FakeSessionRepository();
+    final id = repo.seedEnded();
+    repo.stats = StorageStats(
+      totalBytes: 1500000000,
+      sampleCounts: {id: 3600},
+    );
+    await pumpList(tester, repo: repo, calendar: FakeCalendarService());
+
+    expect(find.text('Storage is filling up'), findsOneWidget);
+    expect(find.textContaining('1500 MB'), findsOneWidget);
+    expect(find.text('Session $id: 3600 seconds'), findsOneWidget);
+  });
+
+  testWidgets('no banner under the warn threshold', (tester) async {
+    final repo = FakeSessionRepository()
+      ..seedEnded()
+      ..stats = const StorageStats(totalBytes: 10, sampleCounts: {});
+    await pumpList(tester, repo: repo, calendar: FakeCalendarService());
+
+    expect(find.text('Storage is filling up'), findsNothing);
+  });
+
+  testWidgets('row export shares CSV with disclaimer', (tester) async {
+    final repo = FakeSessionRepository()..seedEnded(gigTitle: 'Friday set');
+    String? csv;
+    String? name;
+    await pumpList(
+      tester,
+      repo: repo,
+      calendar: FakeCalendarService(),
+      shareCsv: (c, n) async {
+        csv = c;
+        name = n;
+      },
+    );
+
+    await tester.tap(find.byIcon(CupertinoIcons.share));
+    await tester.pumpAndSettle();
+
+    expect(name, startsWith('owdio-session-'));
+    expect(name, endsWith('.csv'));
+    expect(csv, contains('# Indicative sound levels'));
+    expect(csv, contains('# gig: Friday set'));
+    expect(csv, contains('offset_s,timestamp'));
+  });
+
+  testWidgets('tapping a row opens its detail', (tester) async {
+    final repo = FakeSessionRepository();
+    final id = repo.seedEnded(gigTitle: 'Friday set');
+    await pumpList(tester, repo: repo, calendar: FakeCalendarService());
+
+    await tester.tap(find.text('Friday set'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Session $id'), findsOneWidget);
+    expect(find.text('Overall LAeq'), findsOneWidget);
+  });
+}

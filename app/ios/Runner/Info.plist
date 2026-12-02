@@ -18,6 +18,8 @@
 	<string>owdio</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Owdio uses the microphone only for on-device sound-level metering. No audio is recorded or transmitted.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Owdio reads calendar event titles so sessions can be tagged with gigs. Events are never modified.</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
