@@ -7,8 +7,10 @@ import 'package:owdio/src/core/dsp/pipeline.dart';
 import 'package:owdio/src/features/calibration/calibration_controller.dart';
 import 'package:owdio/src/features/meter/meter_controller.dart';
 import 'package:owdio/src/features/meter/meter_view.dart';
+import 'package:owdio/src/features/sessions/session_recorder.dart';
 
 import 'fixtures/synthetic_pcm.dart';
+import 'src/features/sessions/fakes.dart';
 
 /// Feeds one second of synthetic sine through [controller] in valid frames.
 void feedSine(MeterController controller, LevelPipeline pipeline) {
@@ -28,13 +30,27 @@ Future<void> pumpMeter(
   WidgetTester tester,
   MeterController controller, {
   CalibrationController? calibration,
+  SessionRecorder? recorder,
+  FakeSessionRepository? repo,
 }) async {
-  final owned = calibration ?? CalibrationController();
+  final ownedCalibration = calibration ?? CalibrationController();
   if (calibration == null) {
-    addTearDown(owned.dispose);
+    addTearDown(ownedCalibration.dispose);
+  }
+  final ownedRepo = repo ?? FakeSessionRepository();
+  final ownedRecorder =
+      recorder ?? SessionRecorder(meter: controller, repo: ownedRepo);
+  if (recorder == null) {
+    addTearDown(ownedRecorder.dispose);
   }
   await tester.pumpWidget(
-    MyMeterHarness(controller: controller, calibration: owned),
+    MyMeterHarness(
+      controller: controller,
+      calibration: ownedCalibration,
+      recorder: ownedRecorder,
+      repo: ownedRepo,
+      calendar: FakeCalendarService(),
+    ),
   );
   await tester.pump();
 }
@@ -45,6 +61,9 @@ class MyMeterHarness extends StatelessWidget {
   const MyMeterHarness({
     required this.controller,
     required this.calibration,
+    required this.recorder,
+    required this.repo,
+    required this.calendar,
     super.key,
   });
 
@@ -54,10 +73,25 @@ class MyMeterHarness extends StatelessWidget {
   /// Calibration state under test.
   final CalibrationController calibration;
 
+  /// Recording state under test.
+  final SessionRecorder recorder;
+
+  /// Session persistence under test.
+  final FakeSessionRepository repo;
+
+  /// Calendar access under test.
+  final FakeCalendarService calendar;
+
   @override
   Widget build(BuildContext context) {
     return CupertinoApp(
-      home: MeterView(controller: controller, calibration: calibration),
+      home: MeterView(
+        controller: controller,
+        calibration: calibration,
+        recorder: recorder,
+        repo: repo,
+        calendar: calendar,
+      ),
     );
   }
 }
@@ -193,5 +227,58 @@ void main() {
 
     expect(find.text('Calibration'), findsOneWidget);
     expect(find.text('Headset envelope'), findsOneWidget);
+  });
+
+  testWidgets('Sessions button opens the history', (tester) async {
+    final controller = MeterController();
+    addTearDown(controller.dispose);
+
+    await pumpMeter(tester, controller);
+    await tester.tap(find.text('Sessions'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sessions'), findsWidgets);
+    expect(find.textContaining('No sessions yet'), findsOneWidget);
+  });
+
+  testWidgets('start/stop recording from the meter', (tester) async {
+    final pipeline = LevelPipeline();
+    final controller = MeterController(pipeline: pipeline);
+    addTearDown(controller.dispose);
+    final repo = FakeSessionRepository();
+    final recorder = SessionRecorder(meter: controller, repo: repo);
+    addTearDown(recorder.dispose);
+
+    await pumpMeter(tester, controller, recorder: recorder, repo: repo);
+    await tester.tap(find.text('Start session'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Recording'), findsOneWidget);
+
+    feedSine(controller, pipeline);
+    await tester.pumpAndSettle();
+    expect(recorder.elapsedSeconds, 1);
+
+    await tester.tap(find.text('Stop'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Recording'), findsNothing);
+    expect(find.text('Start session'), findsOneWidget);
+    expect((await repo.sessionBundle(1))!.samples, hasLength(1));
+  });
+
+  testWidgets('storage block message shows on the meter', (tester) async {
+    final controller = MeterController();
+    addTearDown(controller.dispose);
+    final recorder = SessionRecorder(
+      meter: controller,
+      repo: FakeSessionRepository(),
+      storageBytes: () async => sessionStorageBlockBytes,
+    );
+    addTearDown(recorder.dispose);
+
+    await pumpMeter(tester, controller, recorder: recorder);
+    await tester.tap(find.text('Start session'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Storage is full'), findsOneWidget);
   });
 }

@@ -2,16 +2,24 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:owdio/src/core/audio/audio_route_monitor.dart';
 import 'package:owdio/src/core/audio/audio_session.dart';
+import 'package:owdio/src/core/calendar/calendar_service.dart';
 import 'package:owdio/src/core/calibration/calibration_store.dart';
+import 'package:owdio/src/core/storage/database.dart';
+import 'package:owdio/src/core/storage/session_repository.dart';
 import 'package:owdio/src/features/calibration/calibration_controller.dart';
 import 'package:owdio/src/features/meter/meter_controller.dart';
 import 'package:owdio/src/features/meter/meter_view.dart';
+import 'package:owdio/src/features/sessions/session_recorder.dart';
 
-/// Entry point: starts audio routing, loads calibration, runs the meter.
+/// Entry point: audio routing, calibration, sessions, then the meter.
 ///
 /// Every calibration change re-applies the active envelope's offset to
-/// the meter pipeline. [audioSession] is injectable for tests.
-Future<void> main({AudioSession audioSession = const AudioSession()}) async {
+/// the meter pipeline. [audioSession] and [database] are injectable for
+/// tests.
+Future<void> main({
+  AudioSession audioSession = const AudioSession(),
+  AppDatabase? database,
+}) async {
   WidgetsFlutterBinding.ensureInitialized();
   final meter = MeterController();
   final calibration = CalibrationController(
@@ -28,7 +36,39 @@ Future<void> main({AudioSession audioSession = const AudioSession()}) async {
   } on MissingPluginException catch (_) {
     // Android has no audio_session channel; routing lives on audio_route.
   }
-  runApp(MyApp(controller: meter, calibration: calibration, monitor: monitor));
+  final repo = DriftSessionRepository(database ?? AppDatabase());
+  final recorder = SessionRecorder(
+    meter: meter,
+    repo: repo,
+    calibration: calibration,
+    routes: monitor,
+  );
+  WidgetsBinding.instance.addObserver(_RecordingLifecycle(recorder));
+  runApp(
+    MyApp(
+      controller: meter,
+      calibration: calibration,
+      monitor: monitor,
+      recorder: recorder,
+      repo: repo,
+      calendar: DeviceCalendarService(),
+    ),
+  );
+}
+
+/// Freezes chart ticks while the app is backgrounded or dimmed; metering
+/// and persistence continue untouched.
+class _RecordingLifecycle extends WidgetsBindingObserver {
+  /// Observes lifecycle for [recorder].
+  _RecordingLifecycle(this.recorder);
+
+  /// Recorder whose chart ticks freeze off-screen.
+  final SessionRecorder recorder;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    recorder.appResumed = state == AppLifecycleState.resumed;
+  }
 }
 
 /// Root widget of the application.
@@ -38,6 +78,9 @@ class MyApp extends StatelessWidget {
     required this.controller,
     required this.calibration,
     required this.monitor,
+    required this.recorder,
+    required this.repo,
+    required this.calendar,
     super.key,
   });
 
@@ -50,12 +93,28 @@ class MyApp extends StatelessWidget {
   /// Route monitor owned for the lifetime of the app.
   ///
   /// Held here so the route subscription stays rooted while the app runs.
+  // ignore: unreachable_from_main, owned for rooting, never read.
   final AudioRouteMonitor monitor;
+
+  /// Session recorder owned for the lifetime of the app.
+  final SessionRecorder recorder;
+
+  /// Session persistence owned for the lifetime of the app.
+  final SessionRepository repo;
+
+  /// Calendar access owned for the lifetime of the app.
+  final CalendarService calendar;
 
   @override
   Widget build(BuildContext context) {
     return CupertinoApp(
-      home: MeterView(controller: controller, calibration: calibration),
+      home: MeterView(
+        controller: controller,
+        calibration: calibration,
+        recorder: recorder,
+        repo: repo,
+        calendar: calendar,
+      ),
     );
   }
 }

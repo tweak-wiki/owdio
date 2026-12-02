@@ -1,8 +1,14 @@
 import 'package:flutter/cupertino.dart';
+import 'package:owdio/src/core/calendar/calendar_service.dart';
 import 'package:owdio/src/core/calibration/calibration.dart';
+import 'package:owdio/src/core/storage/session_repository.dart';
 import 'package:owdio/src/features/calibration/calibration_controller.dart';
 import 'package:owdio/src/features/calibration/calibration_view.dart';
 import 'package:owdio/src/features/meter/meter_controller.dart';
+import 'package:owdio/src/features/sessions/recording_panel.dart';
+import 'package:owdio/src/features/sessions/session_recorder.dart';
+import 'package:owdio/src/features/sessions/sessions_list_view.dart';
+import 'package:owdio/src/features/sessions/share_csv.dart';
 
 /// Formats a level in decibels; non-finite values render as an em dash.
 String formatDb(double value) =>
@@ -23,15 +29,16 @@ String levelSemanticsLabel({
   return '$name level ${value.toStringAsFixed(1)} decibels $weighting';
 }
 
-/// Display-only meter screen: four level readings plus calibration state.
-///
-/// No start/stop/microphone controls live here; session lifecycle and audio
-/// capture land in issues #12/#13/#16.
+/// Meter screen: live levels, calibration state, and session recording.
 class MeterView extends StatelessWidget {
   /// Creates the meter screen showing [controller]'s levels.
   const MeterView({
     required this.controller,
     required this.calibration,
+    required this.recorder,
+    required this.repo,
+    required this.calendar,
+    this.shareCsv = shareCsvFile,
     super.key,
   });
 
@@ -41,10 +48,35 @@ class MeterView extends StatelessWidget {
   /// Calibration state driving the badge and the calibration screen.
   final CalibrationController calibration;
 
+  /// Recording state driving the recording panel.
+  final SessionRecorder recorder;
+
+  /// Session persistence for the history screen.
+  final SessionRepository repo;
+
+  /// Gig tagging source for the history screen.
+  final CalendarService calendar;
+
+  /// CSV share hook (injected in tests).
+  final Future<void> Function(String csv, String filename) shareCsv;
+
   @override
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
       navigationBar: CupertinoNavigationBar(
+        leading: CupertinoButton(
+          padding: EdgeInsets.zero,
+          onPressed: () => Navigator.of(context).push(
+            CupertinoPageRoute<void>(
+              builder: (_) => SessionsListView(
+                repo: repo,
+                calendar: calendar,
+                shareCsv: shareCsv,
+              ),
+            ),
+          ),
+          child: const Text('Sessions'),
+        ),
         middle: const Text('owdio'),
         trailing: CupertinoButton(
           padding: EdgeInsets.zero,
@@ -97,6 +129,7 @@ class MeterView extends StatelessWidget {
                     value: levels.peakC,
                     weighting: 'C-weighted',
                   ),
+                  RecordingPanel(recorder: recorder),
                   const Spacer(),
                   const Text(
                     'Indicative sound levels. Not IEC 61672 compliant.',

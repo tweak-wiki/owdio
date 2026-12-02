@@ -1,11 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:owdio/main.dart' as app;
 import 'package:owdio/src/core/audio/audio_session_config.dart';
+import 'package:owdio/src/core/storage/database.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'src/core/audio/audio_route_monitor_test.dart' show MockAudioSession;
@@ -20,10 +23,20 @@ MockAudioSession stubbedSession() {
   return session;
 }
 
+AppDatabase memoryDatabase() {
+  final db = AppDatabase.forTesting(
+    DatabaseConnection(NativeDatabase.memory()),
+  );
+  addTearDown(db.close);
+  return db;
+}
+
 void main() {
   testWidgets('main launches the meter screen', (tester) async {
     SharedPreferences.setMockInitialValues({});
-    unawaited(app.main(audioSession: stubbedSession()));
+    unawaited(
+      app.main(audioSession: stubbedSession(), database: memoryDatabase()),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('owdio'), findsOneWidget);
@@ -52,7 +65,9 @@ void main() {
         'mode': 'unknown',
       }),
     });
-    unawaited(app.main(audioSession: stubbedSession()));
+    unawaited(
+      app.main(audioSession: stubbedSession(), database: memoryDatabase()),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('CALIBRATED'), findsOneWidget);
@@ -74,7 +89,7 @@ void main() {
             null,
           ),
     );
-    unawaited(app.main());
+    unawaited(app.main(database: memoryDatabase()));
     await tester.pumpAndSettle();
 
     expect(find.text('owdio'), findsOneWidget);
@@ -83,7 +98,7 @@ void main() {
   testWidgets('launch starts the route monitor', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final session = stubbedSession();
-    unawaited(app.main(audioSession: session));
+    unawaited(app.main(audioSession: session, database: memoryDatabase()));
     await tester.pumpAndSettle();
 
     verify(() => session.configure()).called(1);
