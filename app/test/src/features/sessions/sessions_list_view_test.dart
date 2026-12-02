@@ -1,14 +1,24 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:owdio/src/core/storage/session_repository.dart';
+import 'package:owdio/src/core/sync/org_store.dart';
 import 'package:owdio/src/features/sessions/sessions_list_view.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/sync/sync_client_test.dart' show FakeSyncClient;
 import 'fakes.dart';
+
+Future<OrgStore> memoryOrgs() async {
+  SharedPreferences.setMockInitialValues({});
+  return OrgStore(await SharedPreferences.getInstance());
+}
 
 Future<void> pumpList(
   WidgetTester tester, {
   required FakeSessionRepository repo,
   required FakeCalendarService calendar,
+  OrgStore? orgs,
+  FakeSyncClient? syncClient,
   Future<void> Function(String csv, String filename)? shareCsv,
 }) async {
   await tester.pumpWidget(
@@ -16,6 +26,8 @@ Future<void> pumpList(
       home: SessionsListView(
         repo: repo,
         calendar: calendar,
+        orgs: orgs ?? await memoryOrgs(),
+        syncClient: (syncClient ?? FakeSyncClient()).upload,
         shareCsv: shareCsv ?? (csv, name) async {},
       ),
     ),
@@ -106,5 +118,19 @@ void main() {
 
     expect(find.text('Session $id'), findsOneWidget);
     expect(find.text('Overall LAeq'), findsOneWidget);
+  });
+
+  testWidgets('Teams button opens team management', (tester) async {
+    await pumpList(
+      tester,
+      repo: FakeSessionRepository(),
+      calendar: FakeCalendarService(),
+    );
+
+    await tester.tap(find.text('Teams'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Teams'), findsWidgets);
+    expect(find.textContaining('No teams yet'), findsOneWidget);
   });
 }

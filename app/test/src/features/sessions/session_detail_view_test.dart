@@ -1,14 +1,24 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:owdio/src/core/storage/database.dart';
+import 'package:owdio/src/core/sync/org_store.dart';
 import 'package:owdio/src/features/sessions/session_detail_view.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/sync/sync_client_test.dart' show FakeSyncClient;
 import 'fakes.dart';
+
+Future<OrgStore> memoryOrgs() async {
+  SharedPreferences.setMockInitialValues({});
+  return OrgStore(await SharedPreferences.getInstance());
+}
 
 Future<void> pumpDetail(
   WidgetTester tester, {
   required FakeSessionRepository repo,
   required int sessionId,
+  OrgStore? orgs,
+  FakeSyncClient? syncClient,
   Future<void> Function(String csv, String filename)? shareCsv,
 }) async {
   await tester.pumpWidget(
@@ -17,6 +27,8 @@ Future<void> pumpDetail(
         repo: repo,
         calendar: FakeCalendarService(),
         sessionId: sessionId,
+        orgs: orgs ?? await memoryOrgs(),
+        syncClient: (syncClient ?? FakeSyncClient()).upload,
         shareCsv: shareCsv ?? (csv, name) async {},
       ),
     ),
@@ -38,7 +50,10 @@ void main() {
     expect(find.text('Friday set'), findsOneWidget);
     expect(find.text('+1s route: a → b'), findsOneWidget);
     expect(
-      find.text('Indicative sound levels. Not IEC 61672 compliant.'),
+      find.text(
+        'Indicative sound levels. Not IEC 61672 compliant.',
+        skipOffstage: false,
+      ),
       findsOneWidget,
     );
   });
@@ -80,6 +95,7 @@ void main() {
   testWidgets('delete asks, then removes and pops', (tester) async {
     final repo = FakeSessionRepository();
     final id = repo.seedEnded();
+    final orgs = await memoryOrgs();
     await tester.pumpWidget(
       CupertinoApp(
         home: CupertinoPageScaffold(
@@ -91,6 +107,8 @@ void main() {
                     repo: repo,
                     calendar: FakeCalendarService(),
                     sessionId: id,
+                    orgs: orgs,
+                    syncClient: FakeSyncClient().upload,
                   ),
                 ),
               ),
@@ -170,5 +188,81 @@ void main() {
       find.text('UNCALIBRATED — daily noise dose reached in this session'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('choose org then sync uploads via preview', (tester) async {
+    final repo = FakeSessionRepository();
+    final id = repo.seedEnded();
+    final orgs = await memoryOrgs();
+    await orgs.addOrg(const Org(id: 'acme', name: 'Acme'));
+    final syncClient = FakeSyncClient();
+    await pumpDetail(
+      tester,
+      repo: repo,
+      sessionId: id,
+      orgs: orgs,
+      syncClient: syncClient,
+    );
+
+    expect(find.text('Local only'), findsOneWidget);
+    await tester.ensureVisible(find.text('Choose'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choose'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Acme'));
+    await tester.pumpAndSettle();
+    expect(find.text('Acme'), findsOneWidget);
+
+    await tester.tap(find.text('Sync now'));
+    await tester.pumpAndSettle();
+    expect(find.text('What syncs'), findsOneWidget);
+    await tester.ensureVisible(find.text('Upload now', skipOffstage: false));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Upload now'));
+    await tester.pumpAndSettle();
+    expect(syncClient.uploaded.single['orgId'], 'acme');
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Last synced'), findsOneWidget);
+  });
+
+  testWidgets('sync without association prompts the picker', (tester) async {
+    final repo = FakeSessionRepository();
+    final id = repo.seedEnded();
+    await pumpDetail(
+      tester,
+      repo: repo,
+      sessionId: id,
+      orgs: await memoryOrgs(),
+    );
+
+    await tester.ensureVisible(find.text('Sync now'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sync now'));
+    await tester.pumpAndSettle();
+    expect(find.text('Manage teams…'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('What syncs'), findsNothing);
+  });
+
+  testWidgets('picker routes to team management', (tester) async {
+    final repo = FakeSessionRepository();
+    final id = repo.seedEnded();
+    await pumpDetail(
+      tester,
+      repo: repo,
+      sessionId: id,
+      orgs: await memoryOrgs(),
+    );
+
+    await tester.ensureVisible(find.text('Choose'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choose'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Manage teams…'));
+    await tester.pumpAndSettle();
+    expect(find.text('Teams'), findsOneWidget);
   });
 }

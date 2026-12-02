@@ -9,6 +9,8 @@ import 'package:owdio/src/core/dose/alert_notifier.dart';
 import 'package:owdio/src/core/dose/dose_alerts_controller.dart';
 import 'package:owdio/src/core/storage/database.dart';
 import 'package:owdio/src/core/storage/session_repository.dart';
+import 'package:owdio/src/core/sync/org_store.dart';
+import 'package:owdio/src/core/sync/sync_client.dart';
 import 'package:owdio/src/features/calibration/calibration_controller.dart';
 import 'package:owdio/src/features/calibration/calibration_view.dart';
 import 'package:owdio/src/features/meter/meter_controller.dart';
@@ -19,13 +21,15 @@ import 'package:owdio/src/features/sessions/session_recorder.dart';
 ///
 /// Every calibration change re-applies the active envelope's offset to
 /// the meter pipeline. [audioSession], [database], [notifier], [capture],
-/// and [background] are injectable for tests.
+/// [background], [orgs], and [syncClient] are injectable for tests.
 Future<void> main({
   AudioSession audioSession = const AudioSession(),
   AppDatabase? database,
   AlertNotifier? notifier,
   AudioCapture? capture,
   BackgroundService? background,
+  OrgStore? orgs,
+  SyncClient? syncClient,
 }) async {
   WidgetsFlutterBinding.ensureInitialized();
   final meter = MeterController();
@@ -61,6 +65,8 @@ Future<void> main({
         ),
   );
   final repo = DriftSessionRepository(database ?? AppDatabase());
+  final teams = orgs ?? await OrgStore.load();
+  final sync = syncClient ?? HttpSyncClient().upload;
   final recorder = SessionRecorder(
     meter: meter,
     repo: repo,
@@ -81,6 +87,8 @@ Future<void> main({
       calendar: DeviceCalendarService(),
       alerts: alerts,
       navigatorKey: navigatorKey,
+      orgs: teams,
+      syncClient: sync,
     ),
   );
 }
@@ -112,6 +120,8 @@ class MyApp extends StatelessWidget {
     required this.calendar,
     required this.alerts,
     required this.navigatorKey,
+    required this.orgs,
+    required this.syncClient,
     super.key,
   });
 
@@ -142,6 +152,12 @@ class MyApp extends StatelessWidget {
   /// Root navigator for notification-tap routes.
   final GlobalKey<NavigatorState> navigatorKey;
 
+  /// Orgs and associations owned for the lifetime of the app.
+  final OrgStore orgs;
+
+  /// Upload transport owned for the lifetime of the app.
+  final SyncClient syncClient;
+
   @override
   Widget build(BuildContext context) {
     return CupertinoApp(
@@ -153,6 +169,8 @@ class MyApp extends StatelessWidget {
         recorder: recorder,
         repo: repo,
         calendar: calendar,
+        orgs: orgs,
+        syncClient: syncClient,
       ),
     );
   }

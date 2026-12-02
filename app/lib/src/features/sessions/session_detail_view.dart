@@ -4,10 +4,14 @@ import 'package:owdio/src/core/dose/dose.dart';
 import 'package:owdio/src/core/storage/session_csv.dart';
 import 'package:owdio/src/core/storage/session_repository.dart';
 import 'package:owdio/src/core/storage/session_stats.dart';
+import 'package:owdio/src/core/sync/org_store.dart';
+import 'package:owdio/src/core/sync/sync_client.dart';
 import 'package:owdio/src/features/meter/meter_view.dart';
 import 'package:owdio/src/features/sessions/link_gig_view.dart';
 import 'package:owdio/src/features/sessions/session_chart.dart';
 import 'package:owdio/src/features/sessions/share_csv.dart';
+import 'package:owdio/src/features/teams/teams_view.dart';
+import 'package:owdio/src/features/teams/what_syncs_view.dart';
 
 /// One session: chart, stats, markers, gig tag, export, delete.
 ///
@@ -18,6 +22,8 @@ class SessionDetailView extends StatefulWidget {
     required this.repo,
     required this.calendar,
     required this.sessionId,
+    required this.orgs,
+    required this.syncClient,
     this.shareCsv = shareCsvFile,
     super.key,
   });
@@ -30,6 +36,12 @@ class SessionDetailView extends StatefulWidget {
 
   /// Session to show.
   final int sessionId;
+
+  /// Orgs and associations.
+  final OrgStore orgs;
+
+  /// Upload transport.
+  final SyncClient syncClient;
 
   /// CSV share hook (injected in tests).
   final Future<void> Function(String csv, String filename) shareCsv;
@@ -62,10 +74,105 @@ class _SessionDetailViewState extends State<SessionDetailView> {
     }
   }
 
+  /// Display name of the associated org, if any.
+  String? _orgName() {
+    final id = widget.orgs.association(widget.sessionId);
+    if (id == null) {
+      return null;
+    }
+    for (final org in widget.orgs.orgs()) {
+      if (org.id == id) {
+        return org.name;
+      }
+    }
+    return id;
+  }
+
   Future<void> _export(SessionBundle bundle) => widget.shareCsv(
     sessionCsv(bundle, summarizeSession(bundle)),
     sessionCsvFilename(bundle.session),
   );
+
+  /// Picks the sync target; routes to org management on request.
+  Future<void> _pickOrg() async {
+    final picked = await showCupertinoModalPopup<String?>(
+      context: context,
+      builder: (sheetContext) => CupertinoActionSheet(
+        title: const Text('Sync to'),
+        actions: [
+          CupertinoActionSheetAction(
+            onPressed: () => Navigator.of(sheetContext).pop('__local__'),
+            child: const Text('Local only'),
+          ),
+          for (final org in widget.orgs.orgs())
+            CupertinoActionSheetAction(
+              onPressed: () => Navigator.of(sheetContext).pop(org.id),
+              child: Text(org.name),
+            ),
+          CupertinoActionSheetAction(
+            onPressed: () => Navigator.of(sheetContext).pop('__manage__'),
+            child: const Text('Manage teams…'),
+          ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          onPressed: () => Navigator.of(sheetContext).pop(),
+          child: const Text('Cancel'),
+        ),
+      ),
+    );
+    if (!mounted) {
+      return;
+    }
+    if (picked == '__manage__') {
+      await Navigator.of(context).push(
+        CupertinoPageRoute<void>(
+          builder: (_) => TeamsView(orgs: widget.orgs),
+        ),
+      );
+      if (mounted) {
+        setState(() {});
+      }
+      return;
+    }
+    if (picked != null) {
+      await widget.orgs.setAssociation(
+        widget.sessionId,
+        picked == '__local__' ? null : picked,
+      );
+      if (mounted) {
+        setState(() {});
+      }
+    }
+  }
+
+  /// Opens the pre-upload screen for the associated org.
+  Future<void> _sync(SessionBundle bundle) async {
+    var orgId = widget.orgs.association(widget.sessionId);
+    if (orgId == null) {
+      await _pickOrg();
+      if (!mounted) {
+        return;
+      }
+      orgId = widget.orgs.association(widget.sessionId);
+    }
+    if (orgId == null || !mounted) {
+      return;
+    }
+    await Navigator.of(context).push(
+      CupertinoPageRoute<void>(
+        builder: (_) => WhatSyncsView(
+          client: widget.syncClient,
+          orgs: widget.orgs,
+          sessionId: widget.sessionId,
+          bundle: bundle,
+          orgId: orgId!,
+        ),
+      ),
+    );
+    if (mounted) {
+      setState(() {});
+    }
+  }
 
   Future<void> _delete() async {
     final confirmed = await showCupertinoDialog<bool>(
@@ -122,8 +229,12 @@ class _SessionDetailViewState extends State<SessionDetailView> {
             return _DetailBody(
               bundle: bundle,
               stats: summarizeSession(bundle),
+              orgName: _orgName(),
+              lastSynced: widget.orgs.lastSyncedAt(widget.sessionId),
               onLinkGig: _linkGig,
               onExport: () => _export(bundle),
+              onPickOrg: _pickOrg,
+              onSync: () => _sync(bundle),
             );
           },
         ),
@@ -136,14 +247,22 @@ class _DetailBody extends StatelessWidget {
   const _DetailBody({
     required this.bundle,
     required this.stats,
+    required this.orgName,
+    required this.lastSynced,
     required this.onLinkGig,
     required this.onExport,
+    required this.onPickOrg,
+    required this.onSync,
   });
 
   final SessionBundle bundle;
   final SessionStats stats;
+  final String? orgName;
+  final DateTime? lastSynced;
   final VoidCallback onLinkGig;
   final VoidCallback onExport;
+  final VoidCallback onPickOrg;
+  final VoidCallback onSync;
 
   @override
   Widget build(BuildContext context) {
@@ -195,6 +314,23 @@ class _DetailBody extends StatelessWidget {
           for (final marker in bundle.markers)
             Text('+${marker.offsetSeconds}s ${marker.kind}: ${marker.detail}'),
         ],
+        const SizedBox(height: 16),
+        _StatRow(label: 'Sync to', value: orgName ?? 'Local only'),
+        if (lastSynced != null)
+          _StatRow(
+            label: 'Last synced',
+            value: lastSynced!.toLocal().toIso8601String(),
+          ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            CupertinoButton(onPressed: onPickOrg, child: const Text('Choose')),
+            CupertinoButton.filled(
+              onPressed: onSync,
+              child: const Text('Sync now'),
+            ),
+          ],
+        ),
         const SizedBox(height: 16),
         CupertinoButton.filled(
           onPressed: onExport,

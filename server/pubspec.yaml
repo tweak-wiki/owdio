@@ -1,0 +1,15 @@
+name: owdio_server
+description: owdio team sync API (Dart Frog).
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  dart_frog: ^1.2.0
+  postgres: ^3.5.0
+
+dev_dependencies:
+  test: ^1.25.0
+  very_good_analysis: ^10.2.0

@@ -4,9 +4,12 @@ import 'package:owdio/src/core/storage/database.dart';
 import 'package:owdio/src/core/storage/session_csv.dart';
 import 'package:owdio/src/core/storage/session_repository.dart';
 import 'package:owdio/src/core/storage/session_stats.dart';
+import 'package:owdio/src/core/sync/org_store.dart';
+import 'package:owdio/src/core/sync/sync_client.dart';
 import 'package:owdio/src/features/sessions/session_detail_view.dart';
 import 'package:owdio/src/features/sessions/session_recorder.dart';
 import 'package:owdio/src/features/sessions/share_csv.dart';
+import 'package:owdio/src/features/teams/teams_view.dart';
 
 /// Session history with storage warnings and per-row export shortcuts.
 class SessionsListView extends StatefulWidget {
@@ -14,6 +17,8 @@ class SessionsListView extends StatefulWidget {
   const SessionsListView({
     required this.repo,
     required this.calendar,
+    required this.orgs,
+    required this.syncClient,
     this.shareCsv = shareCsvFile,
     super.key,
   });
@@ -23,6 +28,12 @@ class SessionsListView extends StatefulWidget {
 
   /// Gig tagging source for the detail screen.
   final CalendarService calendar;
+
+  /// Orgs and associations for the detail screen.
+  final OrgStore orgs;
+
+  /// Upload transport for the detail screen.
+  final SyncClient syncClient;
 
   /// CSV share hook (injected in tests).
   final Future<void> Function(String csv, String filename) shareCsv;
@@ -53,6 +64,8 @@ class _SessionsListViewState extends State<SessionsListView> {
         builder: (_) => SessionDetailView(
           repo: widget.repo,
           calendar: widget.calendar,
+          orgs: widget.orgs,
+          syncClient: widget.syncClient,
           shareCsv: widget.shareCsv,
           sessionId: sessionId,
         ),
@@ -77,8 +90,17 @@ class _SessionsListViewState extends State<SessionsListView> {
   @override
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
-      navigationBar: const CupertinoNavigationBar(
-        middle: Text('Sessions'),
+      navigationBar: CupertinoNavigationBar(
+        middle: const Text('Sessions'),
+        trailing: CupertinoButton(
+          padding: EdgeInsets.zero,
+          onPressed: () => Navigator.of(context).push(
+            CupertinoPageRoute<void>(
+              builder: (_) => TeamsView(orgs: widget.orgs),
+            ),
+          ),
+          child: const Text('Teams'),
+        ),
       ),
       child: SafeArea(
         child: FutureBuilder<(_Sessions, StorageStats)>(
