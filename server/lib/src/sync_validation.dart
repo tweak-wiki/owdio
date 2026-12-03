@@ -43,6 +43,7 @@ String? validateSyncPayload(Object? payload) {
   const top = {
     'schema',
     'orgId',
+    'memberKey',
     'session',
     'dose',
     'levels',
@@ -61,6 +62,10 @@ String? validateSyncPayload(Object? payload) {
   final orgId = payload['orgId'];
   if (orgId is! String || orgId.isEmpty || orgId.length > 200) {
     return 'orgId must be a non-empty string';
+  }
+  final memberKey = payload['memberKey'];
+  if (memberKey is! String || memberKey.isEmpty || memberKey.length > 200) {
+    return 'memberKey must be a non-empty string';
   }
   return _validateSession(payload['session']) ??
       _validateDose(payload['dose']) ??

@@ -71,4 +71,23 @@ void main() {
     expect(count, 4);
     store.dispose();
   });
+
+  test('member key generates once and persists', () async {
+    final store = await memoryStore();
+    final first = await store.memberKey();
+    expect(first.length, 32);
+    expect(await store.memberKey(), first);
+  });
+
+  test('org statuses cache and clear with the org', () async {
+    final store = await memoryStore();
+    expect(store.orgStatus('a'), isNull);
+
+    await store.addOrg(const Org(id: 'a', name: 'Acme'));
+    await store.setOrgStatus('a', 'past_due');
+    expect(store.orgStatus('a'), 'past_due');
+
+    await store.removeOrg('a');
+    expect(store.orgStatus('a'), isNull);
+  });
 }

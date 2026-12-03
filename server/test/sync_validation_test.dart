@@ -4,6 +4,7 @@ import 'package:test/test.dart';
 Map<String, Object?> validPayload() => {
   'schema': 'owdio.sync/v1',
   'orgId': 'acme',
+  'memberKey': 'member-1',
   'session': {
     'id': 7,
     'startedAt': '2026-11-30T20:00:00.000Z',

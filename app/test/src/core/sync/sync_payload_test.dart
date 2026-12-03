@@ -12,7 +12,6 @@ SessionBundle bundleOf(List<LevelSample> samples) => SessionBundle(
     startedAt: DateTime.utc(2026, 11, 30, 20),
     endedAt: DateTime.utc(2026, 11, 30, 20, 2),
     gigTitle: 'Friday set',
-    calendarEventId: null,
   ),
   samples: samples,
   markers: const [
@@ -47,6 +46,7 @@ void main() {
         bundle: bundle,
         stats: summarizeSession(bundle),
         orgId: 'acme',
+        memberKey: 'm1',
       );
 
       expect(payload['schema'], 'owdio.sync/v1');
@@ -80,6 +80,7 @@ void main() {
         bundle: bundle,
         stats: summarizeSession(bundle),
         orgId: 'acme',
+        memberKey: 'm1',
       );
 
       final levels = payload['levels']! as List<Object?>;
@@ -102,6 +103,7 @@ void main() {
         bundle: bundle,
         stats: summarizeSession(bundle),
         orgId: 'acme',
+        memberKey: 'm1',
       );
 
       final row =
@@ -120,6 +122,7 @@ void main() {
         bundle: bundle,
         stats: summarizeSession(bundle),
         orgId: 'acme',
+        memberKey: 'm1',
       );
 
       final events = payload['events']! as List<Object?>;
@@ -144,6 +147,7 @@ void main() {
         bundle: bundle,
         stats: summarizeSession(bundle),
         orgId: 'acme',
+        memberKey: 'm1',
       );
 
       final events = payload['events']! as List<Object?>;
@@ -160,6 +164,7 @@ void main() {
         bundle: bundle,
         stats: summarizeSession(bundle),
         orgId: 'acme',
+        memberKey: 'm1',
       );
 
       final keys = <String>{};
@@ -170,9 +175,7 @@ void main() {
             collect(entry.value);
           }
         } else if (value is List<Object?>) {
-          for (final item in value) {
-            collect(item);
-          }
+          value.forEach(collect);
         }
       }
 
@@ -188,6 +191,7 @@ void main() {
           'events',
           'device',
           'calibration',
+          'memberKey',
           'id',
           'startedAt',
           'endedAt',
