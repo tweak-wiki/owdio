@@ -176,6 +176,16 @@ void main() {
       expect(decoded.offsetDb, 0);
       expect(decoded.method, CalibrationMethod.manual);
     });
+
+    test('fromJson falls back to epoch on garbage dates', () {
+      final decoded = CalibrationRecord.fromJson(
+        const {'calibratedAt': 'not-a-date'},
+      );
+      expect(
+        decoded.calibratedAt,
+        DateTime.fromMillisecondsSinceEpoch(0),
+      );
+    });
   });
 
   group('CalibrationState', () {
