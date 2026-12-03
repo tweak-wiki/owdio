@@ -59,7 +59,7 @@ class LocalAlertNotifier implements AlertNotifier {
           AndroidFlutterLocalNotificationsPlugin
         >()
         ?.requestNotificationsPermission();
-    return (iGranted ?? aGranted) ?? false;
+    return (iGranted ?? false) || (aGranted ?? false);
   }
 
   @override
