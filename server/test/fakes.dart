@@ -1,4 +1,6 @@
+import 'package:owdio_server/src/console_store.dart';
 import 'package:owdio_server/src/org_store.dart';
+import 'package:owdio_server/src/totp.dart';
 
 /// In-memory [OrgStore] for handler tests.
 class FakeOrgStore implements OrgStore {
@@ -111,4 +113,117 @@ class FakeOrgStore implements OrgStore {
       periodEnd: periodEnd,
     );
   }
+}
+
+/// In-memory [ConsoleStore] for console handler tests.
+class FakeConsoleStore implements ConsoleStore {
+  /// Whether setup already ran.
+  bool adminExists = false;
+
+  /// Current setup token (empty until ensured).
+  String setupToken = '';
+
+  /// Enroll materials by enroll token.
+  final Map<String, String> enrollSecrets = {};
+
+  /// Live session tokens.
+  final Set<String> sessions = {};
+
+  /// Orgs returned.
+  List<OrgRecord> orgList = const [];
+
+  /// Members returned.
+  List<MemberDose> members = const [];
+
+  /// Sessions returned.
+  List<SessionSummary> history = const [];
+
+  /// Invites returned.
+  List<InviteRecord> inviteList = const [];
+
+  /// Events returned.
+  List<ConsoleEvent> events = const [];
+
+  @override
+  Future<bool> needsSetup() async => !adminExists;
+
+  @override
+  Future<String> ensureSetupToken() async {
+    if (adminExists) {
+      return '';
+    }
+    if (setupToken.isEmpty) {
+      setupToken = 'SETUPTOKEN';
+    }
+    return setupToken;
+  }
+
+  @override
+  Future<({String otpauthUrl, String enrollToken})?> beginEnroll(
+    String setupToken,
+  ) async {
+    if (adminExists || setupToken != this.setupToken) {
+      return null;
+    }
+    enrollSecrets['enroll-1'] = 'JBSWY3DPEHPK3PXP';
+    return (
+      otpauthUrl: 'otpauth://totp/owdio:admin?secret=JBSWY3DPEHPK3PXP',
+      enrollToken: 'enroll-1',
+    );
+  }
+
+  @override
+  Future<String?> verifyEnroll({
+    required String enrollToken,
+    required String code,
+    required DateTime now,
+  }) async {
+    final secret = enrollSecrets[enrollToken];
+    if (secret == null) {
+      return null;
+    }
+    if (!verifyTotp(secret: secret, code: code, now: now)) {
+      return null;
+    }
+    enrollSecrets.remove(enrollToken);
+    adminExists = true;
+    sessions.add('session-1');
+    return 'session-1';
+  }
+
+  @override
+  Future<String?> login({
+    required String code,
+    required DateTime now,
+  }) async {
+    if (!adminExists) {
+      return null;
+    }
+    if (!verifyTotp(secret: 'JBSWY3DPEHPK3PXP', code: code, now: now)) {
+      return null;
+    }
+    sessions.add('session-1');
+    return 'session-1';
+  }
+
+  @override
+  Future<bool> checkSession(String token) async => sessions.contains(token);
+
+  @override
+  Future<List<OrgRecord>> orgs() async => orgList;
+
+  @override
+  Future<List<MemberDose>> memberOverview(String orgId) async => members;
+
+  @override
+  Future<List<SessionSummary>> sessionHistory(
+    String orgId, {
+    int limit = 100,
+  }) async => history;
+
+  @override
+  Future<List<InviteRecord>> invitesOf(String orgId) async => inviteList;
+
+  @override
+  Future<List<ConsoleEvent>> recentEvents(String orgId) async => events;
 }

@@ -7,3 +7,11 @@ cd "$ROOT/app"
 # Infos are non-fatal (SDK deprecation notices); warnings and errors still fail.
 mise x -- flutter analyze --no-fatal-infos
 mise x -- flutter test
+cd "$ROOT/server"
+mise x -- dart analyze --fatal-infos
+mise x -- dart test
+cd "$ROOT/console"
+mise x -- flutter analyze --no-fatal-infos
+mise x -- flutter test
+cd "$ROOT"
+mise x -- dart format --output=none --set-exit-if-changed .

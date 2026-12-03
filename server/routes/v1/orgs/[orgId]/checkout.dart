@@ -8,12 +8,15 @@ import 'package:owdio_server/src/stripe_client.dart';
 PostgresOrgStore? _store;
 
 /// Creates a subscription Checkout session; price comes from env.
-Future<Response> onRequest(RequestContext context) async => handleCheckout(
+Future<Response> onRequest(
+  RequestContext context,
+  String orgId,
+) async => handleCheckout(
   context.request,
   _store ??= await PostgresOrgStore.openFromEnv(),
   StripeClient(
     apiKey: Platform.environment['STRIPE_SECRET_KEY'] ?? '',
   ),
-  context.request.params['orgId']!,
+  orgId,
   priceId: Platform.environment['STRIPE_PRICE_ID'],
 );

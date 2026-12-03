@@ -6,10 +6,17 @@ import 'package:owdio_server/src/stripe_client.dart';
 /// Org roles, weakest last (invite roles must be one of these).
 const Set<String> orgRoles = {'admin', 'lead', 'member'};
 
-/// Handles `POST /v1/orgs`.
-Future<Response> handleCreateOrg(Request request, OrgStore store) async {
+/// Handles `POST /v1/orgs` (console admins only).
+Future<Response> handleCreateOrg(
+  Request request,
+  OrgStore store, {
+  required Future<bool> Function(Request request) isAdmin,
+}) async {
   if (request.method != HttpMethod.post) {
     return Response(statusCode: 405);
+  }
+  if (!await isAdmin(request)) {
+    return Response(statusCode: 401, body: 'auth required');
   }
   final Object? body;
   try {
@@ -25,14 +32,18 @@ Future<Response> handleCreateOrg(Request request, OrgStore store) async {
   return Response.json(body: {'id': org.id, 'name': org.name});
 }
 
-/// Handles `POST /v1/orgs/:orgId/invites`.
+/// Handles `POST /v1/orgs/:orgId/invites` (console admins only).
 Future<Response> handleCreateInvite(
   Request request,
   OrgStore store,
-  String orgId,
-) async {
+  String orgId, {
+  required Future<bool> Function(Request request) isAdmin,
+}) async {
   if (request.method != HttpMethod.post) {
     return Response(statusCode: 405);
+  }
+  if (!await isAdmin(request)) {
+    return Response(statusCode: 401, body: 'auth required');
   }
   if (await store.findOrg(orgId) == null) {
     return Response(statusCode: 404, body: 'unknown org');
