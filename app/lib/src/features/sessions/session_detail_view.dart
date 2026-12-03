@@ -88,6 +88,16 @@ class _SessionDetailViewState extends State<SessionDetailView> {
     return id;
   }
 
+  /// Whether the associated org's subscription lapsed.
+  bool _isLapsed() {
+    final id = widget.orgs.association(widget.sessionId);
+    if (id == null) {
+      return false;
+    }
+    final status = widget.orgs.orgStatus(id);
+    return status != null && status != 'active' && status != 'trialing';
+  }
+
   Future<void> _export(SessionBundle bundle) => widget.shareCsv(
     sessionCsv(bundle, summarizeSession(bundle)),
     sessionCsvFilename(bundle.session),
@@ -158,6 +168,10 @@ class _SessionDetailViewState extends State<SessionDetailView> {
     if (orgId == null || !mounted) {
       return;
     }
+    final memberKey = await widget.orgs.memberKey();
+    if (!mounted) {
+      return;
+    }
     await Navigator.of(context).push(
       CupertinoPageRoute<void>(
         builder: (_) => WhatSyncsView(
@@ -166,6 +180,7 @@ class _SessionDetailViewState extends State<SessionDetailView> {
           sessionId: widget.sessionId,
           bundle: bundle,
           orgId: orgId!,
+          memberKey: memberKey,
         ),
       ),
     );
@@ -231,6 +246,7 @@ class _SessionDetailViewState extends State<SessionDetailView> {
               stats: summarizeSession(bundle),
               orgName: _orgName(),
               lastSynced: widget.orgs.lastSyncedAt(widget.sessionId),
+              lapsed: _isLapsed(),
               onLinkGig: _linkGig,
               onExport: () => _export(bundle),
               onPickOrg: _pickOrg,
@@ -249,6 +265,7 @@ class _DetailBody extends StatelessWidget {
     required this.stats,
     required this.orgName,
     required this.lastSynced,
+    required this.lapsed,
     required this.onLinkGig,
     required this.onExport,
     required this.onPickOrg,
@@ -259,6 +276,7 @@ class _DetailBody extends StatelessWidget {
   final SessionStats stats;
   final String? orgName;
   final DateTime? lastSynced;
+  final bool lapsed;
   final VoidCallback onLinkGig;
   final VoidCallback onExport;
   final VoidCallback onPickOrg;
@@ -316,6 +334,10 @@ class _DetailBody extends StatelessWidget {
         ],
         const SizedBox(height: 16),
         _StatRow(label: 'Sync to', value: orgName ?? 'Local only'),
+        if (lapsed)
+          const Text(
+            'Sync paused — subscription lapsed. Local data is unaffected.',
+          ),
         if (lastSynced != null)
           _StatRow(
             label: 'Last synced',

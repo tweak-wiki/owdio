@@ -69,6 +69,16 @@ void main() {
     expect(result.error, 'Sync server unreachable');
   });
 
+  test('402 maps to a lapsed result', () async {
+    final client = HttpSyncClient(
+      client: MockClient((_) async => http.Response('lapsed', 402)),
+    );
+    final result = await client.upload({});
+    expect(result.uploaded, isFalse);
+    expect(result.lapsed, isTrue);
+    expect(result.error, contains('Local metering is unaffected'));
+  });
+
   test('fake records uploads for widget tests', () async {
     final fake = FakeSyncClient();
     final result = await fake.upload({'a': 1});

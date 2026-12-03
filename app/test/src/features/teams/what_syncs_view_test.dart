@@ -47,6 +47,7 @@ Future<void> pumpWhatSyncs(
         sessionId: 7,
         bundle: bundle(),
         orgId: 'acme',
+        memberKey: 'm1',
       ),
     ),
   );
@@ -72,7 +73,7 @@ void main() {
     expect(find.textContaining('never leaves this phone'), findsOneWidget);
     expect(find.textContaining('owdio.sync/v1'), findsOneWidget);
     expect(find.textContaining('"orgId": "acme"'), findsOneWidget);
-    expect(find.text('Upload now'), findsOneWidget);
+    expect(find.text('Upload now', skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('upload sends, stamps, and confirms', (tester) async {
@@ -80,13 +81,14 @@ void main() {
     final orgs = await memoryOrgs();
     await pumpWhatSyncs(tester, client: client, orgs: orgs);
 
-    await tester.ensureVisible(find.text('Upload now'));
+    await tester.ensureVisible(find.text('Upload now', skipOffstage: false));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Upload now'));
     await tester.pumpAndSettle();
 
     expect(client.uploaded, hasLength(1));
     expect(client.uploaded.single['orgId'], 'acme');
+    expect(client.uploaded.single['memberKey'], 'm1');
     expect(client.uploaded.single['schema'], 'owdio.sync/v1');
     expect(orgs.lastSyncedAt(7), isNotNull);
     expect(find.text('Synced'), findsOneWidget);
@@ -100,7 +102,7 @@ void main() {
     final orgs = await memoryOrgs();
     await pumpWhatSyncs(tester, client: client, orgs: orgs);
 
-    await tester.ensureVisible(find.text('Upload now'));
+    await tester.ensureVisible(find.text('Upload now', skipOffstage: false));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Upload now'));
     await tester.pumpAndSettle();

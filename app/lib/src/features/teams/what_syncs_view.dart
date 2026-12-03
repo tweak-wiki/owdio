@@ -20,6 +20,7 @@ class WhatSyncsView extends StatefulWidget {
     required this.sessionId,
     required this.bundle,
     required this.orgId,
+    required this.memberKey,
     super.key,
   });
 
@@ -37,6 +38,9 @@ class WhatSyncsView extends StatefulWidget {
 
   /// Receiving org id.
   final String orgId;
+
+  /// Member identity stamped on the payload.
+  final String memberKey;
 
   @override
   State<WhatSyncsView> createState() => _WhatSyncsViewState();
@@ -59,6 +63,7 @@ class _WhatSyncsViewState extends State<WhatSyncsView> {
         bundle: widget.bundle,
         stats: summarizeSession(widget.bundle),
         orgId: widget.orgId,
+        memberKey: widget.memberKey,
       ),
     );
     if (!mounted) {
@@ -66,6 +71,9 @@ class _WhatSyncsViewState extends State<WhatSyncsView> {
     }
     if (result.uploaded) {
       await widget.orgs.setSynced(widget.sessionId, DateTime.now());
+    }
+    if (result.lapsed) {
+      await widget.orgs.setOrgStatus(widget.orgId, 'lapsed');
     }
     setState(() {
       _uploading = false;
@@ -80,6 +88,7 @@ class _WhatSyncsViewState extends State<WhatSyncsView> {
       bundle: widget.bundle,
       stats: summarizeSession(widget.bundle),
       orgId: widget.orgId,
+      memberKey: widget.memberKey,
     );
     final lastSynced = widget.orgs.lastSyncedAt(widget.sessionId);
     return CupertinoPageScaffold(

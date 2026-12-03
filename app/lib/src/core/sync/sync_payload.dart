@@ -21,6 +21,7 @@ Map<String, Object?> buildSyncPayload({
   required SessionBundle bundle,
   required SessionStats stats,
   required String orgId,
+  required String memberKey,
 }) {
   final session = bundle.session;
   final samples = bundle.samples;
@@ -87,6 +88,7 @@ Map<String, Object?> buildSyncPayload({
   return {
     'schema': syncSchemaVersion,
     'orgId': orgId,
+    'memberKey': memberKey,
     'session': {
       'id': session.id,
       'startedAt': session.startedAt.toUtc().toIso8601String(),

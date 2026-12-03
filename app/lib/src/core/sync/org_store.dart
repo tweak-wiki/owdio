@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -31,6 +32,8 @@ class OrgStore extends ChangeNotifier {
   static const String _orgsKey = 'sync.orgs.v1';
   static const String _assocKey = 'sync.assoc.v1';
   static const String _syncedKey = 'sync.stamps.v1';
+  static const String _memberKey = 'sync.member.v1';
+  static const String _statusKey = 'sync.status.v1';
 
   /// Known orgs, in added order.
   List<Org> orgs() {
@@ -70,7 +73,7 @@ class OrgStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Removes [id] plus its session associations.
+  /// Removes [id] plus its session associations and cached status.
   Future<void> removeOrg(String id) async {
     final all = orgs().where((o) => o.id != id).toList();
     await _prefs.setString(
@@ -81,6 +84,8 @@ class OrgStore extends ChangeNotifier {
     );
     final assoc = _stringMap(_assocKey)..removeWhere((_, orgId) => orgId == id);
     await _prefs.setString(_assocKey, jsonEncode(assoc));
+    final statuses = _stringMap(_statusKey)..remove(id);
+    await _prefs.setString(_statusKey, jsonEncode(statuses));
     notifyListeners();
   }
 
@@ -110,6 +115,33 @@ class OrgStore extends ChangeNotifier {
     final stamps = _stringMap(_syncedKey)
       ..['$sessionId'] = at.toIso8601String();
     await _prefs.setString(_syncedKey, jsonEncode(stamps));
+    notifyListeners();
+  }
+
+  /// Stable member identity, generated once per device.
+  ///
+  /// Self-asserted until social linking lands; good enough to scope
+  /// memberships while sync stays single-device.
+  Future<String> memberKey() async {
+    final existing = _prefs.getString(_memberKey);
+    if (existing != null) {
+      return existing;
+    }
+    final random = Random.secure();
+    final key = [
+      for (var i = 0; i < 32; i++) '0123456789abcdef'[random.nextInt(16)],
+    ].join();
+    await _prefs.setString(_memberKey, key);
+    return key;
+  }
+
+  /// Cached raw subscription status for [orgId], if ever fetched.
+  String? orgStatus(String orgId) => _stringMap(_statusKey)[orgId];
+
+  /// Caches the raw subscription [status] for [orgId].
+  Future<void> setOrgStatus(String orgId, String status) async {
+    final statuses = _stringMap(_statusKey)..[orgId] = status;
+    await _prefs.setString(_statusKey, jsonEncode(statuses));
     notifyListeners();
   }
 

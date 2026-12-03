@@ -265,4 +265,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Teams'), findsOneWidget);
   });
+
+  testWidgets('lapsed org shows the paused note', (tester) async {
+    final repo = FakeSessionRepository();
+    final id = repo.seedEnded();
+    final orgs = await memoryOrgs();
+    await orgs.addOrg(const Org(id: 'acme', name: 'Acme'));
+    await orgs.setAssociation(id, 'acme');
+    await orgs.setOrgStatus('acme', 'past_due');
+    await pumpDetail(tester, repo: repo, sessionId: id, orgs: orgs);
+
+    expect(
+      find.text('Sync paused — subscription lapsed. Local data is unaffected.'),
+      findsOneWidget,
+    );
+  });
 }
