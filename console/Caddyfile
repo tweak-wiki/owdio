@@ -1,0 +1,10 @@
+:80
+
+handle /v1/* {
+	reverse_proxy server:8080
+}
+
+handle {
+	root * /srv/console
+	file_server
+}

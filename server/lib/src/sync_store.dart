@@ -34,7 +34,7 @@ class PostgresSyncStore {
   static Future<PostgresSyncStore> openFromEnv() async {
     final url =
         Platform.environment['DATABASE_URL'] ??
-        'postgres://owdio:owdio@localhost:5432/owdio';
+        'postgres://owdio:owdio@localhost:5432/owdio?sslmode=disable';
     return PostgresSyncStore(await Connection.openFromUrl(url));
   }
 

@@ -17,6 +17,7 @@ void main() {
       final response = await handleCreateOrg(
         post({'name': 'Acme'}),
         FakeOrgStore(),
+        isAdmin: (_) async => true,
       );
 
       expect(response.statusCode, 200);
@@ -26,13 +27,26 @@ void main() {
     });
 
     test('rejects blank names and non-POST', () async {
-      final blank = await handleCreateOrg(post({'name': '  '}), FakeOrgStore());
+      final blank = await handleCreateOrg(
+        post({'name': '  '}),
+        FakeOrgStore(),
+        isAdmin: (_) async => true,
+      );
       expect(blank.statusCode, 400);
 
       final get = await handleCreateOrg(
         Request('GET', Uri.parse('http://localhost/')),
         FakeOrgStore(),
+        isAdmin: (_) async => true,
       );
+      expect(get.statusCode, 405);
+
+      final denied = await handleCreateOrg(
+        post({'name': 'Acme'}),
+        FakeOrgStore(),
+        isAdmin: (_) async => false,
+      );
+      expect(denied.statusCode, 401);
       expect(get.statusCode, 405);
     });
   });
@@ -45,6 +59,7 @@ void main() {
         post({'role': 'lead'}),
         store,
         org.id,
+        isAdmin: (_) async => true,
       );
 
       expect(response.statusCode, 200);
@@ -58,6 +73,7 @@ void main() {
         post({}),
         store,
         'nope',
+        isAdmin: (_) async => true,
       );
       expect(missing.statusCode, 404);
 
@@ -66,8 +82,17 @@ void main() {
         post({'role': 'owner'}),
         store,
         org.id,
+        isAdmin: (_) async => true,
       );
       expect(badRole.statusCode, 400);
+
+      final denied = await handleCreateInvite(
+        post({}),
+        store,
+        org.id,
+        isAdmin: (_) async => false,
+      );
+      expect(denied.statusCode, 401);
     });
   });
 

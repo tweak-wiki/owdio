@@ -8,13 +8,24 @@ payloads in Postgres. Never accepts audio in any form (see
 
 ```sh
 dart pub get
-createdb owdio                       # once
-psql owdio -f migrations/001_sync.sql # once
-DATABASE_URL=postgres://owdio:owdio@localhost:5432/owdio dart_frog dev
+createdb owdio                              # once
+for f in migrations/*.sql; do psql owdio -f "$f"; done  # once, in order
+DATABASE_URL=postgres://owdio:owdio@localhost:5432/owdio?sslmode=disable dart_frog dev
 ```
 
 `GET /` is the health check; `POST /v1/sync` takes an `owdio.sync/v1`
 payload. Needs the `dart_frog` CLI (`dart pub global activate dart_frog`).
+On boot the server prints the one-time console setup token to stderr.
+
+## Console API
+
+First-run setup plus admin reads for the web console (`../console`):
+`GET /v1/console/setup/status`, `POST /v1/console/setup/start`,
+`POST /v1/console/setup/verify`, `POST /v1/console/login`,
+`GET /v1/console/orgs`, `GET /v1/console/orgs/[orgId]/overview`,
+`GET /v1/console/orgs/[orgId]/sessions`,
+`GET /v1/console/orgs/[orgId]/invites`.
+`POST /v1/orgs` and `POST /v1/orgs/[orgId]/invites` need the admin session.
 
 ## Test
 

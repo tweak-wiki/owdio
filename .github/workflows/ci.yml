@@ -25,6 +25,8 @@ jobs:
         working-directory: app
       - run: dart pub get
         working-directory: server
+      - run: flutter pub get
+        working-directory: console
       - run: dart format --output=none --set-exit-if-changed .
 
   report:

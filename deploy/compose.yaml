@@ -1,0 +1,52 @@
+# owdio team tier: Postgres + sync server + web console.
+# Usage: DB_PASSWORD=... docker compose -f deploy/compose.yaml up -d --build
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: owdio
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      POSTGRES_DB: owdio
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U owdio']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    image: postgres:17-alpine
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ../server/migrations:/migrations:ro
+    environment:
+      PGHOST: db
+      PGUSER: owdio
+      PGPASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      PGDATABASE: owdio
+    command: sh -c 'for f in /migrations/*.sql; do psql -v ON_ERROR_STOP=1 -f "$$f"; done'
+
+  server:
+    build: ../server
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgres://owdio:${DB_PASSWORD:?Set DB_PASSWORD}@db:5432/owdio?sslmode=disable
+      PORT: '8080'
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_PRICE_ID: ${STRIPE_PRICE_ID:-}
+
+  console:
+    build: ../console
+    depends_on:
+      - server
+    ports:
+      - ${CONSOLE_PORT:-8081}:80
+
+volumes:
+  pgdata:

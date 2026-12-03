@@ -129,7 +129,7 @@ class PostgresOrgStore implements OrgStore {
   static Future<PostgresOrgStore> openFromEnv() async {
     final url =
         Platform.environment['DATABASE_URL'] ??
-        'postgres://owdio:owdio@localhost:5432/owdio';
+        'postgres://owdio:owdio@localhost:5432/owdio?sslmode=disable';
     return PostgresOrgStore(await Connection.openFromUrl(url));
   }
 
