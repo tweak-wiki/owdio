@@ -10,6 +10,7 @@ dependencies:
   crypto: ^3.0.8
   dart_frog: ^1.2.0
   http: ^1.6.0
+  jose: ^0.3.5
   otp: ^3.2.1
   postgres: ^3.5.0
 

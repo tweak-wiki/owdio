@@ -1,9 +1,16 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:owdio/src/core/identity/identity_client.dart';
+import 'package:owdio/src/core/identity/identity_service.dart';
+import 'package:owdio/src/core/storage/session_repository.dart';
 import 'package:owdio/src/core/sync/org_client.dart';
 import 'package:owdio/src/core/sync/org_store.dart';
 import 'package:owdio/src/features/teams/teams_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../core/identity/identity_client_test.dart' show FakeIdentityClient;
+import '../../core/identity/identity_service_test.dart' show FakeSignIn;
+import '../sessions/fakes.dart';
 
 /// Scriptable [OrgClient] for teams widget tests.
 class FakeOrgClient extends OrgClient {
@@ -65,16 +72,37 @@ Future<OrgStore> memoryOrgs() async {
   return OrgStore(await SharedPreferences.getInstance());
 }
 
+Future<IdentityService> memoryIdentity(
+  OrgStore orgs, {
+  FakeIdentityClient? client,
+  FakeSignIn? google,
+  FakeSignIn? apple,
+}) async {
+  return IdentityService(
+    prefs: await SharedPreferences.getInstance(),
+    orgs: orgs,
+    client: client ?? FakeIdentityClient(),
+    providers: {
+      googleProviderId: google ?? FakeSignIn(),
+      appleProviderId: apple ?? FakeSignIn(),
+    },
+  );
+}
+
 Future<void> pumpTeams(
   WidgetTester tester, {
   required OrgStore orgs,
   required FakeOrgClient client,
   List<Uri>? launched,
+  IdentityService? identity,
+  SessionRepository? repo,
 }) async {
   await tester.pumpWidget(
     CupertinoApp(
       home: TeamsView(
         orgs: orgs,
+        identity: identity ?? await memoryIdentity(orgs),
+        repo: repo ?? FakeSessionRepository(),
         client: client,
         launch: (uri) async {
           launched?.add(uri);
@@ -199,5 +227,83 @@ void main() {
 
     expect(find.text('Acme'), findsNothing);
     expect(orgs.orgs(), isEmpty);
+  });
+
+  testWidgets('link buttons sit side by side, link then unlink', (
+    tester,
+  ) async {
+    final orgs = await memoryOrgs();
+    final identity = await memoryIdentity(orgs);
+    await pumpTeams(
+      tester,
+      orgs: orgs,
+      client: FakeOrgClient(),
+      identity: identity,
+    );
+
+    expect(find.text('Link Google'), findsOneWidget);
+    expect(find.text('Link Apple'), findsOneWidget);
+    // Side by side: same vertical band.
+    final googleY = tester.getTopLeft(find.text('Link Google')).dy;
+    final appleY = tester.getTopLeft(find.text('Link Apple')).dy;
+    expect((googleY - appleY).abs(), lessThan(4));
+
+    await tester.tap(find.text('Link Google'));
+    await tester.pumpAndSettle();
+    expect(find.text('Unlink Google'), findsOneWidget);
+    expect(find.text('Linked history'), findsOneWidget);
+
+    await tester.tap(find.text('Unlink Google'));
+    await tester.pumpAndSettle();
+    expect(find.text('Link Google'), findsOneWidget);
+    expect(identity.links(), isEmpty);
+  });
+
+  testWidgets('link failure shows the error', (tester) async {
+    final orgs = await memoryOrgs();
+    final client = FakeIdentityClient()
+      ..linkError = const IdentityException('bad token');
+    await pumpTeams(
+      tester,
+      orgs: orgs,
+      client: FakeOrgClient(),
+      identity: await memoryIdentity(orgs, client: client),
+    );
+
+    await tester.tap(find.text('Link Apple'));
+    await tester.pumpAndSettle();
+    expect(find.text('bad token'), findsOneWidget);
+  });
+
+  testWidgets('history opens the merged timeline', (tester) async {
+    final orgs = await memoryOrgs();
+    final repo = FakeSessionRepository()..seedEnded(gigTitle: 'Local set');
+    final client = FakeIdentityClient()
+      ..historyToReturn = [
+        const LinkedSession(
+          memberKey: 'other-device',
+          sessionId: 9,
+          startedAt: '2026-12-03T12:00:00Z',
+          endedAt: null,
+          gigTitle: 'Away set',
+          dosePercent: 64,
+        ),
+      ];
+    final identity = await memoryIdentity(orgs, client: client);
+    await identity.link('google');
+    await pumpTeams(
+      tester,
+      orgs: orgs,
+      client: FakeOrgClient(),
+      identity: identity,
+      repo: repo,
+    );
+
+    await tester.tap(find.text('Linked history'));
+    await tester.pumpAndSettle();
+    expect(find.text('Local set'), findsOneWidget);
+    expect(find.text('Away set'), findsOneWidget);
+    expect(find.textContaining('This device'), findsOneWidget);
+    expect(find.textContaining('64% dose'), findsOneWidget);
   });
 }

@@ -1,8 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
+import 'package:owdio/src/core/identity/identity_client.dart';
+import 'package:owdio/src/core/identity/identity_service.dart';
+import 'package:owdio/src/core/storage/session_repository.dart';
 import 'package:owdio/src/core/sync/org_client.dart';
 import 'package:owdio/src/core/sync/org_store.dart';
+import 'package:owdio/src/features/teams/linked_history_view.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Checkout return pages (console serves these in #22; the subscription
@@ -19,6 +23,8 @@ class TeamsView extends StatefulWidget {
   /// Creates the org list over [orgs], talking to [client].
   TeamsView({
     required this.orgs,
+    required this.identity,
+    required this.repo,
     OrgClient? client,
     this.launch = launchUrl,
     super.key,
@@ -26,6 +32,12 @@ class TeamsView extends StatefulWidget {
 
   /// Org membership under test.
   final OrgStore orgs;
+
+  /// Account linking service.
+  final IdentityService identity;
+
+  /// Local sessions source for linked history.
+  final SessionRepository repo;
 
   /// Org API transport.
   final OrgClient client;
@@ -110,6 +122,38 @@ class _TeamsViewState extends State<TeamsView> {
     }
   }
 
+  Future<void> _link(String provider) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.identity.link(provider);
+    } on IdentityException catch (e) {
+      _error = e.message;
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  Future<void> _unlink(String provider) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.identity.unlink(provider);
+    } on IdentityException catch (e) {
+      _error = e.message;
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
@@ -169,6 +213,21 @@ class _TeamsViewState extends State<TeamsView> {
                     onSubscribe: () => _subscribe(org.id),
                     onRemove: () => unawaited(widget.orgs.removeOrg(org.id)),
                   ),
+                _LinkedAccounts(
+                  identity: widget.identity,
+                  busy: _busy,
+                  onLink: _link,
+                  onUnlink: _unlink,
+                  onHistory: () => Navigator.of(context).push(
+                    CupertinoPageRoute<void>(
+                      builder: (_) => LinkedHistoryView(
+                        identity: widget.identity,
+                        repo: widget.repo,
+                        orgs: widget.orgs,
+                      ),
+                    ),
+                  ),
+                ),
               ],
             );
           },
@@ -278,4 +337,80 @@ class _JoinDialogState extends State<_JoinDialog> {
       ],
     );
   }
+}
+
+/// Linked social accounts: link Google/Apple side by side, unlink each
+/// independently, open the merged cross-device history.
+class _LinkedAccounts extends StatelessWidget {
+  const _LinkedAccounts({
+    required this.identity,
+    required this.busy,
+    required this.onLink,
+    required this.onUnlink,
+    required this.onHistory,
+  });
+
+  final IdentityService identity;
+  final bool busy;
+  final Future<void> Function(String provider) onLink;
+  final Future<void> Function(String provider) onUnlink;
+  final VoidCallback onHistory;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: identity,
+      builder: (context, _) {
+        final links = identity.links();
+        return Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Linked accounts',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const Text(
+                'Link the same account on every device to merge dose '
+                'history. Unlinking keeps this device\u2019s data.',
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  for (final provider in [googleProviderId, appleProviderId])
+                    Expanded(
+                      child: links.containsKey(provider)
+                          ? CupertinoButton(
+                              onPressed: busy
+                                  ? null
+                                  : () => unawaited(onUnlink(provider)),
+                              child: Text(
+                                'Unlink ${_name(provider)}',
+                              ),
+                            )
+                          : CupertinoButton.filled(
+                              onPressed: busy
+                                  ? null
+                                  : () => unawaited(onLink(provider)),
+                              child: Text('Link ${_name(provider)}'),
+                            ),
+                    ),
+                ],
+              ),
+              if (links.isNotEmpty)
+                CupertinoButton(
+                  padding: EdgeInsets.zero,
+                  onPressed: onHistory,
+                  child: const Text('Linked history'),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  static String _name(String provider) =>
+      provider == googleProviderId ? 'Google' : 'Apple';
 }

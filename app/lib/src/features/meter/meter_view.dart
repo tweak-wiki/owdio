@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:owdio/src/core/calendar/calendar_service.dart';
 import 'package:owdio/src/core/calibration/calibration.dart';
 import 'package:owdio/src/core/dose/dose_alerts_controller.dart';
+import 'package:owdio/src/core/identity/identity_service.dart';
 import 'package:owdio/src/core/storage/session_repository.dart';
 import 'package:owdio/src/core/sync/org_store.dart';
 import 'package:owdio/src/core/sync/sync_client.dart';
@@ -43,6 +44,7 @@ class MeterView extends StatelessWidget {
     required this.repo,
     required this.calendar,
     required this.orgs,
+    required this.identity,
     required this.syncClient,
     this.shareCsv = shareCsvFile,
     super.key,
@@ -69,6 +71,9 @@ class MeterView extends StatelessWidget {
   /// Orgs and associations for the history screen.
   final OrgStore orgs;
 
+  /// Account linking for the teams screen.
+  final IdentityService identity;
+
   /// Upload transport for the history screen.
   final SyncClient syncClient;
 
@@ -87,6 +92,7 @@ class MeterView extends StatelessWidget {
                 repo: repo,
                 calendar: calendar,
                 orgs: orgs,
+                identity: identity,
                 syncClient: syncClient,
                 shareCsv: shareCsv,
               ),
