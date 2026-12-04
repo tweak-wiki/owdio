@@ -1,4 +1,5 @@
 import 'package:owdio_server/src/console_store.dart';
+import 'package:owdio_server/src/identity_store.dart';
 import 'package:owdio_server/src/org_store.dart';
 import 'package:owdio_server/src/totp.dart';
 
@@ -226,4 +227,57 @@ class FakeConsoleStore implements ConsoleStore {
 
   @override
   Future<List<ConsoleEvent>> recentEvents(String orgId) async => events;
+}
+
+/// In-memory [IdentityStore] for handler tests.
+class FakeIdentityStore implements IdentityStore {
+  /// Links by (provider, subject, memberKey).
+  final links = <(String, String, String)>{};
+
+  /// History token by (provider, subject).
+  final tokens = <(String, String), String>{};
+
+  /// Sessions served by [historyFor].
+  List<SessionSummary> history = [];
+
+  @override
+  Future<String> link({
+    required String provider,
+    required String subject,
+    required String memberKey,
+  }) async {
+    links.add((provider, subject, memberKey));
+    return tokens.putIfAbsent((provider, subject), () => 'token-$subject');
+  }
+
+  @override
+  Future<void> unlink({
+    required String provider,
+    required String memberKey,
+  }) async {
+    links.removeWhere((l) => l.$1 == provider && l.$3 == memberKey);
+  }
+
+  @override
+  Future<List<String>> memberKeys({
+    required String provider,
+    required String subject,
+  }) async => [
+    for (final l in links)
+      if (l.$1 == provider && l.$2 == subject) l.$3,
+  ];
+
+  @override
+  Future<({String provider, String subject})?> identityFor(String token) async {
+    for (final entry in tokens.entries) {
+      if (entry.value == token) {
+        return (provider: entry.key.$1, subject: entry.key.$2);
+      }
+    }
+    return null;
+  }
+
+  @override
+  Future<List<SessionSummary>> historyFor(List<String> memberKeys) async =>
+      history;
 }

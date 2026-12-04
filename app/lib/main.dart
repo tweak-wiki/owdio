@@ -7,6 +7,7 @@ import 'package:owdio/src/core/calendar/calendar_service.dart';
 import 'package:owdio/src/core/calibration/calibration_store.dart';
 import 'package:owdio/src/core/dose/alert_notifier.dart';
 import 'package:owdio/src/core/dose/dose_alerts_controller.dart';
+import 'package:owdio/src/core/identity/identity_service.dart';
 import 'package:owdio/src/core/storage/database.dart';
 import 'package:owdio/src/core/storage/session_repository.dart';
 import 'package:owdio/src/core/sync/org_store.dart';
@@ -30,6 +31,7 @@ Future<void> main({
   BackgroundService? background,
   OrgStore? orgs,
   SyncClient? syncClient,
+  IdentityService? identity,
 }) async {
   WidgetsFlutterBinding.ensureInitialized();
   final meter = MeterController();
@@ -66,6 +68,7 @@ Future<void> main({
   );
   final repo = DriftSessionRepository(database ?? AppDatabase());
   final teams = orgs ?? await OrgStore.load();
+  final links = identity ?? await IdentityService.load(orgs: teams);
   final sync = syncClient ?? HttpSyncClient().upload;
   final recorder = SessionRecorder(
     meter: meter,
@@ -89,6 +92,7 @@ Future<void> main({
       navigatorKey: navigatorKey,
       orgs: teams,
       syncClient: sync,
+      identity: links,
     ),
   );
 }
@@ -122,6 +126,7 @@ class MyApp extends StatelessWidget {
     required this.navigatorKey,
     required this.orgs,
     required this.syncClient,
+    required this.identity,
     super.key,
   });
 
@@ -158,6 +163,9 @@ class MyApp extends StatelessWidget {
   /// Upload transport owned for the lifetime of the app.
   final SyncClient syncClient;
 
+  /// Account linking owned for the lifetime of the app.
+  final IdentityService identity;
+
   @override
   Widget build(BuildContext context) {
     return CupertinoApp(
@@ -170,6 +178,7 @@ class MyApp extends StatelessWidget {
         repo: repo,
         calendar: calendar,
         orgs: orgs,
+        identity: identity,
         syncClient: syncClient,
       ),
     );

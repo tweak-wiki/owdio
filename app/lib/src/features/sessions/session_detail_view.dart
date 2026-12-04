@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:owdio/src/core/identity/identity_service.dart';
 import 'package:owdio/src/core/calendar/calendar_service.dart';
 import 'package:owdio/src/core/dose/dose.dart';
 import 'package:owdio/src/core/storage/session_csv.dart';
@@ -23,6 +24,7 @@ class SessionDetailView extends StatefulWidget {
     required this.calendar,
     required this.sessionId,
     required this.orgs,
+    required this.identity,
     required this.syncClient,
     this.shareCsv = shareCsvFile,
     super.key,
@@ -39,6 +41,9 @@ class SessionDetailView extends StatefulWidget {
 
   /// Orgs and associations.
   final OrgStore orgs;
+
+  /// Account linking for the teams screen.
+  final IdentityService identity;
 
   /// Upload transport.
   final SyncClient syncClient;
@@ -136,7 +141,11 @@ class _SessionDetailViewState extends State<SessionDetailView> {
     if (picked == '__manage__') {
       await Navigator.of(context).push(
         CupertinoPageRoute<void>(
-          builder: (_) => TeamsView(orgs: widget.orgs),
+          builder: (_) => TeamsView(
+            orgs: widget.orgs,
+            identity: widget.identity,
+            repo: widget.repo,
+          ),
         ),
       );
       if (mounted) {

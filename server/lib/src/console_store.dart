@@ -359,7 +359,7 @@ class PostgresConsoleStore implements ConsoleStore {
     );
     return [
       for (final row in rows)
-        _summary(
+        summaryFromBatch(
           jsonDecode(row[0]! as String) as Map<String, Object?>,
           (row[1]! as DateTime).toUtc(),
         ),
@@ -442,21 +442,22 @@ ORDER BY received_at DESC LIMIT 500''',
       for (var i = 0; i < hexChars; i++) '0123456789abcdef'[random.nextInt(16)],
     ].join();
   }
+}
 
-  static SessionSummary _summary(
-    Map<String, Object?> payload,
-    DateTime received,
-  ) {
-    final session = payload['session']! as Map<String, Object?>;
-    final dose = payload['dose']! as Map<String, Object?>;
-    return SessionSummary(
-      sessionId: session['id']! as int,
-      memberKey: payload['memberKey']! as String,
-      startedAt: session['startedAt']! as String,
-      endedAt: session['endedAt'] as String?,
-      gigTitle: session['gigTitle'] as String?,
-      dosePercent: (dose['percent']! as num).toDouble(),
-      receivedAt: received.toIso8601String(),
-    );
-  }
+/// Parses a sync batch into a session summary.
+SessionSummary summaryFromBatch(
+  Map<String, Object?> payload,
+  DateTime received,
+) {
+  final session = payload['session']! as Map<String, Object?>;
+  final dose = payload['dose']! as Map<String, Object?>;
+  return SessionSummary(
+    sessionId: session['id']! as int,
+    memberKey: payload['memberKey']! as String,
+    startedAt: session['startedAt']! as String,
+    endedAt: session['endedAt'] as String?,
+    gigTitle: session['gigTitle'] as String?,
+    dosePercent: (dose['percent']! as num).toDouble(),
+    receivedAt: received.toIso8601String(),
+  );
 }

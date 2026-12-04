@@ -1,16 +1,31 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:owdio/src/core/identity/identity_service.dart';
 import 'package:owdio/src/core/storage/database.dart';
 import 'package:owdio/src/core/sync/org_store.dart';
 import 'package:owdio/src/features/sessions/session_detail_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/identity/identity_client_test.dart' show FakeIdentityClient;
+import '../../core/identity/identity_service_test.dart' show FakeSignIn;
 import '../../core/sync/sync_client_test.dart' show FakeSyncClient;
 import 'fakes.dart';
 
 Future<OrgStore> memoryOrgs() async {
   SharedPreferences.setMockInitialValues({});
   return OrgStore(await SharedPreferences.getInstance());
+}
+
+Future<IdentityService> memoryIdentity(OrgStore orgs) async {
+  return IdentityService(
+    prefs: await SharedPreferences.getInstance(),
+    orgs: orgs,
+    client: FakeIdentityClient(),
+    providers: {
+      googleProviderId: FakeSignIn(),
+      appleProviderId: FakeSignIn(),
+    },
+  );
 }
 
 Future<void> pumpDetail(
@@ -21,13 +36,15 @@ Future<void> pumpDetail(
   FakeSyncClient? syncClient,
   Future<void> Function(String csv, String filename)? shareCsv,
 }) async {
+  final resolvedOrgs = orgs ?? await memoryOrgs();
   await tester.pumpWidget(
     CupertinoApp(
       home: SessionDetailView(
         repo: repo,
         calendar: FakeCalendarService(),
         sessionId: sessionId,
-        orgs: orgs ?? await memoryOrgs(),
+        orgs: resolvedOrgs,
+        identity: await memoryIdentity(resolvedOrgs),
         syncClient: (syncClient ?? FakeSyncClient()).upload,
         shareCsv: shareCsv ?? (csv, name) async {},
       ),
@@ -96,6 +113,7 @@ void main() {
     final repo = FakeSessionRepository();
     final id = repo.seedEnded();
     final orgs = await memoryOrgs();
+    final identity = await memoryIdentity(orgs);
     await tester.pumpWidget(
       CupertinoApp(
         home: CupertinoPageScaffold(
@@ -108,6 +126,7 @@ void main() {
                     calendar: FakeCalendarService(),
                     sessionId: id,
                     orgs: orgs,
+                    identity: identity,
                     syncClient: FakeSyncClient().upload,
                   ),
                 ),

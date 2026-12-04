@@ -35,11 +35,13 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_local_notifications: ^23.0.4
+  google_sign_in: ^7.2.0
   http: ^1.6.0
   meta: ^1.19.0
   record: ^7.2.0
   share_plus: ^13.3.1
   shared_preferences: ^2.5.6
+  sign_in_with_apple: ^8.2.0
   url_launcher: ^6.3.3
 
 dev_dependencies:

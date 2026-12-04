@@ -27,6 +27,13 @@ First-run setup plus admin reads for the web console (`../console`):
 `GET /v1/console/orgs/[orgId]/invites`.
 `POST /v1/orgs` and `POST /v1/orgs/[orgId]/invites` need the admin session.
 
+## Identities API
+
+Optional Google/Apple account linking (no Firebase; ID tokens validated
+against provider JWKS): `POST /v1/identities/link`, `POST
+/v1/identities/unlink`, `GET /v1/identities/history?linkToken=…`. Needs
+`GOOGLE_CLIENT_ID` / `APPLE_CLIENT_ID` env (link returns 501 without them).
+
 ## Test
 
 ```sh

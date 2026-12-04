@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:owdio/src/core/calibration/calibration.dart';
 import 'package:owdio/src/core/dose/dose_alerts_controller.dart';
+import 'package:owdio/src/core/identity/identity_service.dart';
 import 'package:owdio/src/core/dsp/pipeline.dart';
 import 'package:owdio/src/core/sync/org_store.dart';
 import 'package:owdio/src/core/sync/sync_client.dart';
@@ -15,6 +16,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fixtures/synthetic_pcm.dart';
 import 'src/core/dose/dose_alerts_controller_test.dart' show FakeAlertNotifier;
+import 'src/core/identity/identity_client_test.dart' show FakeIdentityClient;
+import 'src/core/identity/identity_service_test.dart' show FakeSignIn;
 import 'src/core/sync/sync_client_test.dart' show FakeSyncClient;
 import 'src/features/sessions/fakes.dart';
 
@@ -52,6 +55,15 @@ Future<void> pumpMeter(
   final ownedRepo = repo ?? FakeSessionRepository();
   SharedPreferences.setMockInitialValues({});
   final ownedOrgs = OrgStore(await SharedPreferences.getInstance());
+  final ownedIdentity = IdentityService(
+    prefs: await SharedPreferences.getInstance(),
+    orgs: ownedOrgs,
+    client: FakeIdentityClient(),
+    providers: {
+      googleProviderId: FakeSignIn(),
+      appleProviderId: FakeSignIn(),
+    },
+  );
   final ownedRecorder =
       recorder ?? SessionRecorder(meter: controller, repo: ownedRepo);
   if (recorder == null) {
@@ -66,6 +78,7 @@ Future<void> pumpMeter(
       repo: ownedRepo,
       calendar: FakeCalendarService(),
       orgs: ownedOrgs,
+      identity: ownedIdentity,
       syncClient: FakeSyncClient().upload,
     ),
   );
@@ -83,6 +96,7 @@ class MyMeterHarness extends StatelessWidget {
     required this.repo,
     required this.calendar,
     required this.orgs,
+    required this.identity,
     required this.syncClient,
     super.key,
   });
@@ -108,6 +122,9 @@ class MyMeterHarness extends StatelessWidget {
   /// Orgs under test.
   final OrgStore orgs;
 
+  /// Account linking under test.
+  final IdentityService identity;
+
   /// Upload transport under test.
   final SyncClient syncClient;
 
@@ -122,6 +139,7 @@ class MyMeterHarness extends StatelessWidget {
         repo: repo,
         calendar: calendar,
         orgs: orgs,
+        identity: identity,
         syncClient: syncClient,
       ),
     );
