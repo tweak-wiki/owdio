@@ -28,6 +28,8 @@ coverage/
 *.key
 *.p12
 *.pem
+# Test-only RSA key for token-validation tests (public by design).
+!server/test/fixtures/*.pem
 *.mobileprovision
 key.properties
 keystore.properties
