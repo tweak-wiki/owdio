@@ -129,6 +129,35 @@ void main() {
       final missing = await handleRedeem(post({}), store);
       expect(missing.statusCode, 400);
     });
+
+    test('rejoin consumes no use; the next member can still join', () async {
+      final store = FakeOrgStore();
+      final org = await store.createOrg('Acme');
+      final invite = await store.createInvite(orgId: org.id, maxUses: 2);
+
+      final first = await handleRedeem(
+        post({'code': invite.code, 'memberKey': 'm1'}),
+        store,
+      );
+      expect(first.statusCode, 200);
+      final rejoin = await handleRedeem(
+        post({'code': invite.code, 'memberKey': 'm1'}),
+        store,
+      );
+      expect(rejoin.statusCode, 200);
+      expect((await store.findInvite(invite.code))!.uses, 1);
+
+      final second = await handleRedeem(
+        post({'code': invite.code, 'memberKey': 'm2'}),
+        store,
+      );
+      expect(second.statusCode, 200);
+      final exhausted = await handleRedeem(
+        post({'code': invite.code, 'memberKey': 'm3'}),
+        store,
+      );
+      expect(exhausted.statusCode, 410);
+    });
   });
 
   group('handleStatus', () {

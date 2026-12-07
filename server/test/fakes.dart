@@ -60,6 +60,10 @@ class FakeOrgStore implements OrgStore {
     if (invite == null) {
       throw const InviteFailure(404, 'unknown invite code');
     }
+    final existing = memberships['${invite.orgId}/$memberKey'];
+    if (existing != null) {
+      return (orgId: invite.orgId, role: existing);
+    }
     if (invite.expiresAt.isBefore(DateTime.now().toUtc())) {
       throw const InviteFailure(410, 'invite expired');
     }
