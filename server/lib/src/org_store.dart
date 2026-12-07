@@ -79,8 +79,8 @@ abstract class OrgStore {
   /// Looks up [code], or null.
   Future<InviteRecord?> findInvite(String code);
 
-  /// Redeems [code] for [memberKey]; null when already a member.
-  /// Returns the org id and role.
+  /// Redeems [code] for [memberKey]; already a member rejoins with their
+  /// stored role and consumes no use. Returns the org id and role.
   Future<({String orgId, String role})> redeem({
     required String code,
     required String memberKey,
@@ -229,28 +229,63 @@ class PostgresOrgStore implements OrgStore {
     required String code,
     required String memberKey,
   }) async {
-    final invite = await findInvite(code);
-    if (invite == null) {
-      throw const InviteFailure(404, 'unknown invite code');
-    }
-    if (invite.expiresAt.isBefore(DateTime.now().toUtc())) {
-      throw const InviteFailure(410, 'invite expired');
-    }
-    if (invite.uses >= invite.maxUses) {
-      throw const InviteFailure(410, 'invite exhausted');
-    }
-    await connection.execute(
-      Sql(
-        'INSERT INTO memberships (org_id, member_key, role) '
-        r'VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
-      ),
-      parameters: [invite.orgId, memberKey, invite.role],
-    );
-    await connection.execute(
-      Sql(r'UPDATE invites SET uses = uses + 1 WHERE code = $1'),
-      parameters: [code],
-    );
-    return (orgId: invite.orgId, role: invite.role);
+    // One transaction with a row lock: concurrent redeems of the same
+    // code serialize here, so max_uses is exact (#78).
+    return connection.runTx((session) async {
+      final invites = await session.execute(
+        Sql(
+          'SELECT org_id, role, max_uses, uses, expires_at '
+          r'FROM invites WHERE code = $1 FOR UPDATE',
+        ),
+        parameters: [code],
+      );
+      if (invites.isEmpty) {
+        throw const InviteFailure(404, 'unknown invite code');
+      }
+      final invite = invites.single;
+      final orgId = invite[0]! as String;
+      final members = await session.execute(
+        Sql(
+          'SELECT role FROM memberships '
+          r'WHERE org_id = $1 AND member_key = $2',
+        ),
+        parameters: [orgId, memberKey],
+      );
+      if (members.isNotEmpty) {
+        return (orgId: orgId, role: members.single[0]! as String);
+      }
+      if ((invite[4]! as DateTime).toUtc().isBefore(
+        DateTime.now().toUtc(),
+      )) {
+        throw const InviteFailure(410, 'invite expired');
+      }
+      if ((invite[3]! as int) >= (invite[2]! as int)) {
+        throw const InviteFailure(410, 'invite exhausted');
+      }
+      final inserted = await session.execute(
+        Sql(
+          'INSERT INTO memberships (org_id, member_key, role) '
+          r'VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
+        ),
+        parameters: [orgId, memberKey, invite[1]! as String],
+      );
+      if (inserted.affectedRows == 0) {
+        // Lost a cross-code race for this membership; consume no use.
+        final winner = await session.execute(
+          Sql(
+            'SELECT role FROM memberships '
+            r'WHERE org_id = $1 AND member_key = $2',
+          ),
+          parameters: [orgId, memberKey],
+        );
+        return (orgId: orgId, role: winner.single[0]! as String);
+      }
+      await session.execute(
+        Sql(r'UPDATE invites SET uses = uses + 1 WHERE code = $1'),
+        parameters: [code],
+      );
+      return (orgId: orgId, role: invite[1]! as String);
+    });
   }
 
   @override
