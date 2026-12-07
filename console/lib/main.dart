@@ -35,12 +35,13 @@ class ConsoleApp extends StatefulWidget {
   State<ConsoleApp> createState() => _ConsoleAppState();
 }
 
-enum _Route { loading, setup, login, teams }
+enum _Route { loading, setup, login, teams, unreachable }
 
 class _ConsoleAppState extends State<ConsoleApp> {
   late final ConsoleApi _api;
   _Route _route = _Route.loading;
   String _session = '';
+  String _error = '';
 
   @override
   void initState() {
@@ -78,13 +79,32 @@ class _ConsoleAppState extends State<ConsoleApp> {
         }
       }
     }
-    final needsSetup = await _api.needsSetup();
+    final bool needsSetup;
+    try {
+      needsSetup = await _api.needsSetup();
+    } on ConsoleApiException catch (e) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _error = e.message;
+        _route = _Route.unreachable;
+      });
+      return;
+    }
     if (!mounted) {
       return;
     }
     setState(() {
       _route = needsSetup ? _Route.setup : _Route.login;
     });
+  }
+
+  Future<void> _retry() async {
+    setState(() {
+      _route = _Route.loading;
+    });
+    await _resolve();
   }
 
   Future<void> _authed(String session) async {
@@ -126,6 +146,21 @@ class _ConsoleAppState extends State<ConsoleApp> {
           api: _api,
           session: _session,
           onLogout: _logout,
+        ),
+        _Route.unreachable => CupertinoPageScaffold(
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(_error),
+                const SizedBox(height: 8),
+                CupertinoButton.filled(
+                  onPressed: _retry,
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          ),
         ),
       },
     );

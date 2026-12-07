@@ -253,5 +253,30 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('owdio console'), findsOneWidget);
     });
+
+    testWidgets('unreachable server shows an error with retry', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      var calls = 0;
+      final client = MockClient((request) async {
+        calls++;
+        if (calls == 1) {
+          throw Exception('boom');
+        }
+        return http.Response(jsonEncode({'needsSetup': false}), 200);
+      });
+      await tester.pumpWidget(
+        ConsoleApp(
+          api: ConsoleApi(baseUrl: 'http://x', client: client),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Server unreachable'), findsOneWidget);
+
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(find.text('owdio console'), findsOneWidget);
+    });
   });
 }
