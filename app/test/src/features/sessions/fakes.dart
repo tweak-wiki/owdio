@@ -15,13 +15,14 @@ class FakeSessionRepository implements SessionRepository {
   StorageStats stats = const StorageStats(totalBytes: 0, sampleCounts: {});
 
   /// Seeds one ended session with two samples; returns its id.
-  int seedEnded({String? gigTitle}) {
+  int seedEnded({String? gigTitle, int scaleVersion = sessionScaleVersion}) {
     final id = _nextId++;
     sessions[id] = Session(
       id: id,
       startedAt: DateTime.utc(2026, 11, 30, 20),
       endedAt: DateTime.utc(2026, 11, 30, 20, 0, 2),
       gigTitle: gigTitle,
+      scaleVersion: scaleVersion,
     );
     samples[id] = [
       _sample(id, 0, 84),
@@ -55,7 +56,11 @@ class FakeSessionRepository implements SessionRepository {
   @override
   Future<int> startSession({required DateTime startedAt}) async {
     final id = _nextId++;
-    sessions[id] = Session(id: id, startedAt: startedAt);
+    sessions[id] = Session(
+      id: id,
+      startedAt: startedAt,
+      scaleVersion: sessionScaleVersion,
+    );
     samples[id] = [];
     markers[id] = [];
     return id;
@@ -111,6 +116,7 @@ class FakeSessionRepository implements SessionRepository {
       endedAt: endedAt,
       gigTitle: session.gigTitle,
       calendarEventId: session.calendarEventId,
+      scaleVersion: session.scaleVersion,
     );
   }
 
@@ -123,6 +129,7 @@ class FakeSessionRepository implements SessionRepository {
       endedAt: session.endedAt,
       gigTitle: title,
       calendarEventId: calendarEventId,
+      scaleVersion: session.scaleVersion,
     );
   }
 

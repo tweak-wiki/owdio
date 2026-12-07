@@ -12,6 +12,7 @@ void main() {
       endedAt: DateTime.utc(2026, 11, 30, 20, 0, 2),
       gigTitle: 'Friday, "headliner" set',
       calendarEventId: 'evt-9',
+      scaleVersion: sessionScaleVersion,
     ),
     samples: [
       const LevelSample(
@@ -65,15 +66,16 @@ void main() {
       lines[3],
       '# session: 7,2026-11-30T20:00:00.000Z,2026-11-30T20:00:02.000Z,2s',
     );
+    expect(lines[4], '# scale: v2');
     expect(
-      lines[4],
+      lines[5],
       '# envelopes: BluetoothHFP / noiseCancellation; '
       'BuiltInMic / unknown',
     );
-    expect(lines[5], '# calibration: 1 uncalibrated seconds of 2');
-    expect(lines[6], '# marker +1s route BluetoothHFP → BuiltInMic');
+    expect(lines[6], '# calibration: 1 uncalibrated seconds of 2');
+    expect(lines[7], '# marker +1s route BluetoothHFP → BuiltInMic');
     expect(
-      lines[7],
+      lines[8],
       'offset_s,timestamp,instant_db,leq_db,peak_db,'
       'input,anc_mode,calibrated,offset_db',
     );
@@ -85,12 +87,12 @@ void main() {
       summarizeSession(bundle()),
     ).split('\n');
     expect(
-      lines[8],
+      lines[9],
       '0,2026-11-30T20:00:00.000Z,84.3,83.0,95.5,'
       'BluetoothHFP,noiseCancellation,true,2.50',
     );
     expect(
-      lines[9],
+      lines[10],
       '1,2026-11-30T20:00:01.000Z,-inf,-inf,-inf,'
       'BuiltInMic,unknown,false,0.00',
     );
@@ -98,7 +100,7 @@ void main() {
 
   test('missing gig tag exports a dash', () {
     final ungigged = SessionBundle(
-      session: Session(id: 1, startedAt: DateTime.utc(2026)),
+      session: Session(id: 1, startedAt: DateTime.utc(2026), scaleVersion: 1),
       samples: const [],
       markers: const [],
     );
@@ -108,5 +110,9 @@ void main() {
     ).split('\n');
     expect(lines[2], '# gig: -');
     expect(lines[3], contains('open'));
+    expect(
+      lines[4],
+      '# scale: v1 (predates the SPL scale fix; not comparable)',
+    );
   });
 }

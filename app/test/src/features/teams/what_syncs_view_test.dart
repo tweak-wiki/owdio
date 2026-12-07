@@ -16,6 +16,7 @@ SessionBundle bundle() => SessionBundle(
     endedAt: DateTime.utc(2026, 11, 30, 20, 1),
     gigTitle: null,
     calendarEventId: null,
+    scaleVersion: sessionScaleVersion,
   ),
   samples: [
     LevelSample(

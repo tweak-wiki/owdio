@@ -4,6 +4,12 @@ import 'package:owdio/src/core/calibration/calibration.dart';
 
 part 'database.g.dart';
 
+/// Level scale stamped on new sessions (#76).
+///
+/// 1 = pre-fix rows (offsets clamped to ±20 dB, levels read ~100 dB low);
+/// 2 = offsets map digital full-scale onto SPL.
+const int sessionScaleVersion = 2;
+
 /// One meter session: levels only, never audio.
 class Sessions extends Table {
   /// Row id.
@@ -20,6 +26,9 @@ class Sessions extends Table {
 
   /// Linked calendar event id, if any.
   TextColumn get calendarEventId => text().nullable()();
+
+  /// Level scale version; 1 for rows migrated from schema 1.
+  IntColumn get scaleVersion => integer().withDefault(const Constant(1))();
 }
 
 /// One derived-level row per recorded second. No audio, ever.
@@ -83,5 +92,14 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.addColumn(sessions, sessions.scaleVersion);
+      }
+    },
+  );
 }

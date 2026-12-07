@@ -5,8 +5,13 @@ library;
 
 import 'package:meta/meta.dart';
 
-/// Largest magnitude a calibration offset may hold, in dB.
-const double maxCalibrationOffsetDb = 20;
+/// Smallest calibration offset, in dB: hot mics need little cut, and large
+/// negative offsets would hide real exposure.
+const double minCalibrationOffsetDb = -20;
+
+/// Largest calibration offset, in dB: the offset maps digital full-scale
+/// onto SPL, so quiet headset mics need large positive values.
+const double maxCalibrationOffsetDb = 150;
 
 /// Days after calibration when a re-calibration reminder is due.
 const int calibrationExpiryDays = 365;
@@ -17,9 +22,9 @@ const int measurementSamples = 20;
 /// Max spread across a measurement's samples for it to count as stable.
 const double measurementToleranceDb = 1;
 
-/// Clamps [offsetDb] to ±[maxCalibrationOffsetDb].
+/// Clamps [offsetDb] to [minCalibrationOffsetDb]…[maxCalibrationOffsetDb].
 double clampCalibrationOffset(double offsetDb) =>
-    offsetDb.clamp(-maxCalibrationOffsetDb, maxCalibrationOffsetDb);
+    offsetDb.clamp(minCalibrationOffsetDb, maxCalibrationOffsetDb);
 
 /// Offset that maps a [measuredDb] reading onto [referenceDb], clamped.
 double calibrationOffsetFor({
@@ -186,7 +191,7 @@ enum CalibrationMethod {
 
 /// Calibrated offset for one envelope.
 class CalibrationRecord {
-  /// Creates a record; [offsetDb] is clamped to ±20 dB.
+  /// Creates a record; [offsetDb] is clamped to the calibration bounds.
   CalibrationRecord({
     required double offsetDb,
     required this.method,
@@ -210,7 +215,7 @@ class CalibrationRecord {
     );
   }
 
-  /// Offset in dB applied to every derived level, within ±20 dB.
+  /// Offset in dB applied to every derived level, within bounds.
   final double offsetDb;
 
   /// How the offset was determined.

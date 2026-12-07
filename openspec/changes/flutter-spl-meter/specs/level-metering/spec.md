@@ -17,7 +17,7 @@ The app SHALL compute, at least once per second, instantaneous dB (A-weighted ap
 
 ### Requirement: Calibration envelopes
 
-The app SHALL maintain one calibration offset per (device model + ANC mode) envelope (e.g. "AirPods Pro 3 / Noise Cancellation"), apply it to all derived levels, default every envelope to 0 dB marked UNCALIBRATED, and clamp offsets to ±20 dB.
+The app SHALL maintain one calibration offset per (device model + ANC mode) envelope (e.g. "AirPods Pro 3 / Noise Cancellation"), apply it to all derived levels, default every envelope to 0 dB marked UNCALIBRATED, and clamp offsets to −20…+150 dB (the offset maps digital full-scale onto SPL, so sensitivity offsets are large positive).
 
 #### Scenario: Mode change invalidates offset
 

@@ -79,10 +79,14 @@ class DriftSessionRepository implements SessionRepository {
   /// The level database.
   final AppDatabase db;
 
-  @override
   Future<int> startSession({required DateTime startedAt}) => db
       .into(db.sessions)
-      .insert(SessionsCompanion.insert(startedAt: startedAt));
+      .insert(
+        SessionsCompanion.insert(
+          startedAt: startedAt,
+          scaleVersion: const Value(sessionScaleVersion),
+        ),
+      );
 
   @override
   Future<void> appendSamples(

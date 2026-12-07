@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:owdio/src/core/identity/identity_service.dart';
 import 'package:owdio/src/core/calendar/calendar_service.dart';
 import 'package:owdio/src/core/dose/dose.dart';
+import 'package:owdio/src/core/storage/database.dart';
 import 'package:owdio/src/core/storage/session_csv.dart';
 import 'package:owdio/src/core/storage/session_repository.dart';
 import 'package:owdio/src/core/storage/session_stats.dart';
@@ -301,6 +302,10 @@ class _DetailBody extends StatelessWidget {
         if (stats.dosePercent >= doseLimitPercent)
           _OverExposureBanner(
             uncalibratedSeconds: stats.uncalibratedSeconds,
+          ),
+        if (session.scaleVersion < sessionScaleVersion)
+          const Text(
+            'Recorded before the SPL scale fix; levels read low and are not comparable.',
           ),
         const SizedBox(height: 16),
         _StatRow(

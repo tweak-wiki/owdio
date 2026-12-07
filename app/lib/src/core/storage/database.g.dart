@@ -65,6 +65,18 @@ class $SessionsTable extends Sessions with TableInfo<$SessionsTable, Session> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _scaleVersionMeta = const VerificationMeta(
+    'scaleVersion',
+  );
+  @override
+  late final GeneratedColumn<int> scaleVersion = GeneratedColumn<int>(
+    'scale_version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -72,6 +84,7 @@ class $SessionsTable extends Sessions with TableInfo<$SessionsTable, Session> {
     endedAt,
     gigTitle,
     calendarEventId,
+    scaleVersion,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -117,6 +130,15 @@ class $SessionsTable extends Sessions with TableInfo<$SessionsTable, Session> {
         ),
       );
     }
+    if (data.containsKey('scale_version')) {
+      context.handle(
+        _scaleVersionMeta,
+        scaleVersion.isAcceptableOrUnknown(
+          data['scale_version']!,
+          _scaleVersionMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -146,6 +168,10 @@ class $SessionsTable extends Sessions with TableInfo<$SessionsTable, Session> {
         DriftSqlType.string,
         data['${effectivePrefix}calendar_event_id'],
       ),
+      scaleVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}scale_version'],
+      )!,
     );
   }
 
@@ -156,19 +182,30 @@ class $SessionsTable extends Sessions with TableInfo<$SessionsTable, Session> {
 }
 
 class Session extends DataClass implements Insertable<Session> {
+  /// Row id.
   final int id;
+
+  /// Wall-clock start.
   final DateTime startedAt;
+
+  /// Wall-clock end; null while recording.
   final DateTime? endedAt;
 
   /// Gig tag: calendar event title or a hand-entered label.
   final String? gigTitle;
+
+  /// Linked calendar event id, if any.
   final String? calendarEventId;
+
+  /// Level scale version; 1 for rows migrated from schema 1.
+  final int scaleVersion;
   const Session({
     required this.id,
     required this.startedAt,
     this.endedAt,
     this.gigTitle,
     this.calendarEventId,
+    required this.scaleVersion,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -184,6 +221,7 @@ class Session extends DataClass implements Insertable<Session> {
     if (!nullToAbsent || calendarEventId != null) {
       map['calendar_event_id'] = Variable<String>(calendarEventId);
     }
+    map['scale_version'] = Variable<int>(scaleVersion);
     return map;
   }
 
@@ -200,6 +238,7 @@ class Session extends DataClass implements Insertable<Session> {
       calendarEventId: calendarEventId == null && nullToAbsent
           ? const Value.absent()
           : Value(calendarEventId),
+      scaleVersion: Value(scaleVersion),
     );
   }
 
@@ -214,6 +253,7 @@ class Session extends DataClass implements Insertable<Session> {
       endedAt: serializer.fromJson<DateTime?>(json['endedAt']),
       gigTitle: serializer.fromJson<String?>(json['gigTitle']),
       calendarEventId: serializer.fromJson<String?>(json['calendarEventId']),
+      scaleVersion: serializer.fromJson<int>(json['scaleVersion']),
     );
   }
   @override
@@ -225,6 +265,7 @@ class Session extends DataClass implements Insertable<Session> {
       'endedAt': serializer.toJson<DateTime?>(endedAt),
       'gigTitle': serializer.toJson<String?>(gigTitle),
       'calendarEventId': serializer.toJson<String?>(calendarEventId),
+      'scaleVersion': serializer.toJson<int>(scaleVersion),
     };
   }
 
@@ -234,6 +275,7 @@ class Session extends DataClass implements Insertable<Session> {
     Value<DateTime?> endedAt = const Value.absent(),
     Value<String?> gigTitle = const Value.absent(),
     Value<String?> calendarEventId = const Value.absent(),
+    int? scaleVersion,
   }) => Session(
     id: id ?? this.id,
     startedAt: startedAt ?? this.startedAt,
@@ -242,6 +284,7 @@ class Session extends DataClass implements Insertable<Session> {
     calendarEventId: calendarEventId.present
         ? calendarEventId.value
         : this.calendarEventId,
+    scaleVersion: scaleVersion ?? this.scaleVersion,
   );
   Session copyWithCompanion(SessionsCompanion data) {
     return Session(
@@ -252,6 +295,9 @@ class Session extends DataClass implements Insertable<Session> {
       calendarEventId: data.calendarEventId.present
           ? data.calendarEventId.value
           : this.calendarEventId,
+      scaleVersion: data.scaleVersion.present
+          ? data.scaleVersion.value
+          : this.scaleVersion,
     );
   }
 
@@ -262,14 +308,21 @@ class Session extends DataClass implements Insertable<Session> {
           ..write('startedAt: $startedAt, ')
           ..write('endedAt: $endedAt, ')
           ..write('gigTitle: $gigTitle, ')
-          ..write('calendarEventId: $calendarEventId')
+          ..write('calendarEventId: $calendarEventId, ')
+          ..write('scaleVersion: $scaleVersion')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, startedAt, endedAt, gigTitle, calendarEventId);
+  int get hashCode => Object.hash(
+    id,
+    startedAt,
+    endedAt,
+    gigTitle,
+    calendarEventId,
+    scaleVersion,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -278,7 +331,8 @@ class Session extends DataClass implements Insertable<Session> {
           other.startedAt == this.startedAt &&
           other.endedAt == this.endedAt &&
           other.gigTitle == this.gigTitle &&
-          other.calendarEventId == this.calendarEventId);
+          other.calendarEventId == this.calendarEventId &&
+          other.scaleVersion == this.scaleVersion);
 }
 
 class SessionsCompanion extends UpdateCompanion<Session> {
@@ -287,12 +341,14 @@ class SessionsCompanion extends UpdateCompanion<Session> {
   final Value<DateTime?> endedAt;
   final Value<String?> gigTitle;
   final Value<String?> calendarEventId;
+  final Value<int> scaleVersion;
   const SessionsCompanion({
     this.id = const Value.absent(),
     this.startedAt = const Value.absent(),
     this.endedAt = const Value.absent(),
     this.gigTitle = const Value.absent(),
     this.calendarEventId = const Value.absent(),
+    this.scaleVersion = const Value.absent(),
   });
   SessionsCompanion.insert({
     this.id = const Value.absent(),
@@ -300,6 +356,7 @@ class SessionsCompanion extends UpdateCompanion<Session> {
     this.endedAt = const Value.absent(),
     this.gigTitle = const Value.absent(),
     this.calendarEventId = const Value.absent(),
+    this.scaleVersion = const Value.absent(),
   }) : startedAt = Value(startedAt);
   static Insertable<Session> custom({
     Expression<int>? id,
@@ -307,6 +364,7 @@ class SessionsCompanion extends UpdateCompanion<Session> {
     Expression<DateTime>? endedAt,
     Expression<String>? gigTitle,
     Expression<String>? calendarEventId,
+    Expression<int>? scaleVersion,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -314,6 +372,7 @@ class SessionsCompanion extends UpdateCompanion<Session> {
       if (endedAt != null) 'ended_at': endedAt,
       if (gigTitle != null) 'gig_title': gigTitle,
       if (calendarEventId != null) 'calendar_event_id': calendarEventId,
+      if (scaleVersion != null) 'scale_version': scaleVersion,
     });
   }
 
@@ -323,6 +382,7 @@ class SessionsCompanion extends UpdateCompanion<Session> {
     Value<DateTime?>? endedAt,
     Value<String?>? gigTitle,
     Value<String?>? calendarEventId,
+    Value<int>? scaleVersion,
   }) {
     return SessionsCompanion(
       id: id ?? this.id,
@@ -330,6 +390,7 @@ class SessionsCompanion extends UpdateCompanion<Session> {
       endedAt: endedAt ?? this.endedAt,
       gigTitle: gigTitle ?? this.gigTitle,
       calendarEventId: calendarEventId ?? this.calendarEventId,
+      scaleVersion: scaleVersion ?? this.scaleVersion,
     );
   }
 
@@ -351,6 +412,9 @@ class SessionsCompanion extends UpdateCompanion<Session> {
     if (calendarEventId.present) {
       map['calendar_event_id'] = Variable<String>(calendarEventId.value);
     }
+    if (scaleVersion.present) {
+      map['scale_version'] = Variable<int>(scaleVersion.value);
+    }
     return map;
   }
 
@@ -361,7 +425,8 @@ class SessionsCompanion extends UpdateCompanion<Session> {
           ..write('startedAt: $startedAt, ')
           ..write('endedAt: $endedAt, ')
           ..write('gigTitle: $gigTitle, ')
-          ..write('calendarEventId: $calendarEventId')
+          ..write('calendarEventId: $calendarEventId, ')
+          ..write('scaleVersion: $scaleVersion')
           ..write(')'))
         .toString();
   }
@@ -647,13 +712,22 @@ class $LevelSamplesTable extends LevelSamples
 }
 
 class LevelSample extends DataClass implements Insertable<LevelSample> {
+  /// Row id.
   final int id;
+
+  /// Owning session.
   final int sessionId;
 
   /// Seconds since the session start.
   final int offsetSeconds;
+
+  /// Instant A-weighted level that second.
   final double instantA;
+
+  /// Rolling Leq that second.
   final double leq;
+
+  /// Held C-weighted peak that second.
   final double peakC;
 
   /// Input port observed that second, e.g. `BluetoothHFP`.
@@ -661,7 +735,11 @@ class LevelSample extends DataClass implements Insertable<LevelSample> {
 
   /// [AncMode] name active that second.
   final String ancMode;
+
+  /// Whether an envelope offset applied that second.
   final bool calibrated;
+
+  /// Offset applied that second, 0 when uncalibrated.
   final double offsetDb;
   const LevelSample({
     required this.id,
@@ -1137,7 +1215,10 @@ class $SessionMarkersTable extends SessionMarkers
 }
 
 class SessionMarker extends DataClass implements Insertable<SessionMarker> {
+  /// Row id.
   final int id;
+
+  /// Owning session.
   final int sessionId;
 
   /// Seconds since the session start.
@@ -1145,6 +1226,8 @@ class SessionMarker extends DataClass implements Insertable<SessionMarker> {
 
   /// `route` or `envelope`.
   final String kind;
+
+  /// Human detail, e.g. `a → b` or the envelope label.
   final String detail;
   const SessionMarker({
     required this.id,
@@ -1362,6 +1445,7 @@ typedef $$SessionsTableCreateCompanionBuilder =
       Value<DateTime?> endedAt,
       Value<String?> gigTitle,
       Value<String?> calendarEventId,
+      Value<int> scaleVersion,
     });
 typedef $$SessionsTableUpdateCompanionBuilder =
     SessionsCompanion Function({
@@ -1370,6 +1454,7 @@ typedef $$SessionsTableUpdateCompanionBuilder =
       Value<DateTime?> endedAt,
       Value<String?> gigTitle,
       Value<String?> calendarEventId,
+      Value<int> scaleVersion,
     });
 
 final class $$SessionsTableReferences
@@ -1444,6 +1529,11 @@ class $$SessionsTableFilterComposer
 
   ColumnFilters<String> get calendarEventId => $composableBuilder(
     column: $table.calendarEventId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get scaleVersion => $composableBuilder(
+    column: $table.scaleVersion,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1531,6 +1621,11 @@ class $$SessionsTableOrderingComposer
     column: $table.calendarEventId,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get scaleVersion => $composableBuilder(
+    column: $table.scaleVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SessionsTableAnnotationComposer
@@ -1556,6 +1651,11 @@ class $$SessionsTableAnnotationComposer
 
   GeneratedColumn<String> get calendarEventId => $composableBuilder(
     column: $table.calendarEventId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get scaleVersion => $composableBuilder(
+    column: $table.scaleVersion,
     builder: (column) => column,
   );
 
@@ -1646,12 +1746,14 @@ class $$SessionsTableTableManager
                 Value<DateTime?> endedAt = const Value.absent(),
                 Value<String?> gigTitle = const Value.absent(),
                 Value<String?> calendarEventId = const Value.absent(),
+                Value<int> scaleVersion = const Value.absent(),
               }) => SessionsCompanion(
                 id: id,
                 startedAt: startedAt,
                 endedAt: endedAt,
                 gigTitle: gigTitle,
                 calendarEventId: calendarEventId,
+                scaleVersion: scaleVersion,
               ),
           createCompanionCallback:
               ({
@@ -1660,12 +1762,14 @@ class $$SessionsTableTableManager
                 Value<DateTime?> endedAt = const Value.absent(),
                 Value<String?> gigTitle = const Value.absent(),
                 Value<String?> calendarEventId = const Value.absent(),
+                Value<int> scaleVersion = const Value.absent(),
               }) => SessionsCompanion.insert(
                 id: id,
                 startedAt: startedAt,
                 endedAt: endedAt,
                 gigTitle: gigTitle,
                 calendarEventId: calendarEventId,
+                scaleVersion: scaleVersion,
               ),
           withReferenceMapper: (p0) => p0
               .map(

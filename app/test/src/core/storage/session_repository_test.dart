@@ -42,6 +42,7 @@ void main() {
     final bundle = (await repo.sessionBundle(id))!;
     // drift returns local-zone datetimes; the instant is what matters.
     expect(bundle.session.startedAt.toUtc(), started);
+    expect(bundle.session.scaleVersion, sessionScaleVersion);
     expect(
       bundle.session.endedAt!.toUtc(),
       started.add(const Duration(seconds: 2)),
@@ -112,5 +113,47 @@ void main() {
     final stats = await repo.storageStats();
     expect(stats.totalBytes, greaterThan(0));
     expect(stats.sampleCounts, {a: 2, b: 1});
+  });
+
+  test('migration from schema 1 stamps old rows v1', () async {
+    final native = NativeDatabase.memory(
+      setup: (db) {
+        db.execute(
+          'CREATE TABLE sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, '
+          'started_at INTEGER NOT NULL, ended_at INTEGER NULL, '
+          'gig_title TEXT NULL, calendar_event_id TEXT NULL)',
+        );
+        db.execute(
+          'CREATE TABLE level_samples (id INTEGER PRIMARY KEY '
+          'AUTOINCREMENT, session_id INTEGER NOT NULL, '
+          'offset_seconds INTEGER NOT NULL, instant_a REAL NOT NULL, '
+          'leq REAL NOT NULL, peak_c REAL NOT NULL, device TEXT NOT NULL, '
+          'anc_mode TEXT NOT NULL, calibrated INTEGER NOT NULL, '
+          'offset_db REAL NOT NULL)',
+        );
+        db.execute(
+          'CREATE TABLE session_markers (id INTEGER PRIMARY KEY '
+          'AUTOINCREMENT, session_id INTEGER NOT NULL, '
+          'offset_seconds INTEGER NOT NULL, kind TEXT NOT NULL, '
+          'detail TEXT NOT NULL)',
+        );
+        db.execute('INSERT INTO sessions (started_at) VALUES (0)');
+        db.execute('PRAGMA user_version = 1');
+      },
+    );
+    final db = AppDatabase.forTesting(DatabaseConnection(native));
+    addTearDown(db.close);
+    final repo = DriftSessionRepository(db);
+
+    final migrated = await repo.sessionsNewestFirst();
+    expect(migrated.single.scaleVersion, 1);
+
+    final id = await repo.startSession(
+      startedAt: DateTime.utc(2026, 11, 30, 20),
+    );
+    expect(
+      (await repo.sessionBundle(id))!.session.scaleVersion,
+      sessionScaleVersion,
+    );
   });
 }
