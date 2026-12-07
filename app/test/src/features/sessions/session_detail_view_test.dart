@@ -75,6 +75,38 @@ void main() {
     );
   });
 
+  testWidgets('v1 session warns about the old scale', (tester) async {
+    final repo = FakeSessionRepository();
+    final id = repo.seedEnded(scaleVersion: 1);
+    await pumpDetail(tester, repo: repo, sessionId: id);
+
+    expect(
+      find.text(
+        'Recorded before the SPL scale fix; levels read low and are not '
+        'comparable.',
+        skipOffstage: false,
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('current-scale session shows no scale warning', (
+    tester,
+  ) async {
+    final repo = FakeSessionRepository();
+    final id = repo.seedEnded();
+    await pumpDetail(tester, repo: repo, sessionId: id);
+
+    expect(
+      find.text(
+        'Recorded before the SPL scale fix; levels read low and are not '
+        'comparable.',
+        skipOffstage: false,
+      ),
+      findsNothing,
+    );
+  });
+
   testWidgets('missing session explains itself', (tester) async {
     await pumpDetail(
       tester,

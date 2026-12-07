@@ -286,9 +286,9 @@ class _ManualPanel extends StatelessWidget {
           value: formatSignedDb(offsetDb),
           slider: true,
           child: CupertinoSlider(
-            min: -maxCalibrationOffsetDb,
+            min: minCalibrationOffsetDb,
             max: maxCalibrationOffsetDb,
-            divisions: 80,
+            divisions: 340,
             value: offsetDb,
             onChanged: onChanged,
           ),

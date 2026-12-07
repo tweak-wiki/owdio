@@ -52,6 +52,27 @@ Future<void> tapVisible(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+/// Drags the manual slider's thumb by [dx]; value 0 sits left of center
+/// now, so dragging from the track center would miss the thumb.
+Future<void> dragThumb(
+  WidgetTester tester,
+  Finder slider,
+  double dx,
+) async {
+  await tester.ensureVisible(slider);
+  await tester.pumpAndSettle();
+  final rect = tester.getRect(slider);
+  const fraction =
+      (0 - minCalibrationOffsetDb) /
+      (maxCalibrationOffsetDb - minCalibrationOffsetDb);
+  final thumb = Offset(
+    rect.left + fraction * rect.width,
+    rect.center.dy,
+  );
+  await tester.dragFrom(thumb, Offset(dx, 0));
+  await tester.pump();
+}
+
 void main() {
   testWidgets('fresh screen shows envelope picker and UNCALIBRATED', (
     tester,
@@ -112,19 +133,20 @@ void main() {
 
     expect(find.text('Offset +0.0 dB'), findsOneWidget);
     final slider = find.byType(CupertinoSlider);
-    await tester.ensureVisible(slider);
-    await tester.drag(slider, const Offset(400, 0));
-    await tester.pump();
-    expect(find.text('Offset +20.0 dB'), findsOneWidget);
+    await dragThumb(tester, slider, 800);
+    expect(find.text('Offset +150.0 dB'), findsOneWidget);
     await tapVisible(tester, find.text('Save'));
 
     final record = calibration.state.activeRecord!;
-    expect(record.offsetDb, 20);
+    expect(record.offsetDb, 150);
     expect(record.method, CalibrationMethod.manual);
     expect(record.calibratedAt, _fixedNow);
     expect(
       // Badge may have scrolled out of view; state, not position, matters.
-      find.text('CALIBRATED +20.0 dB · Manual 2026-11-30', skipOffstage: false),
+      find.text(
+        'CALIBRATED +150.0 dB · Manual 2026-11-30',
+        skipOffstage: false,
+      ),
       findsOneWidget,
     );
   });
@@ -141,9 +163,7 @@ void main() {
     );
 
     final slider = find.byType(CupertinoSlider);
-    await tester.ensureVisible(slider);
-    await tester.drag(slider, const Offset(-400, 0));
-    await tester.pump();
+    await dragThumb(tester, slider, -800);
     expect(find.text('Offset −20.0 dB'), findsOneWidget);
   });
 
@@ -171,15 +191,20 @@ void main() {
     await tester.pump();
 
     expect(find.textContaining('Stable at'), findsOneWidget);
+    final measured = calibration.measuredLevel!;
+    // −20 dBFS tone: the full sensitivity offset must survive the clamp.
+    expect(measured, closeTo(-20, 1));
     await tapVisible(tester, find.text('Save offset'));
 
-    // 94 dB reference against a −20 dBFS tone clamps to +20 dB.
     final record = calibration.state.activeRecord!;
-    expect(record.offsetDb, 20);
+    expect(record.offsetDb, closeTo(94 - measured, 1e-9));
+    // The sensitivity offset is large positive — that is the #76 fix.
+    expect(record.offsetDb, greaterThan(100));
     expect(record.method, CalibrationMethod.acousticCalibrator);
     expect(
       find.text(
-        'CALIBRATED +20.0 dB · Acoustic calibrator 2026-11-30',
+        'CALIBRATED ${formatSignedDb(record.offsetDb)} · '
+        'Acoustic calibrator 2026-11-30',
         skipOffstage: false,
       ),
       findsOneWidget,
@@ -244,6 +269,7 @@ void main() {
     feedFrames(meter, pcm, first: 15);
     await tester.pump();
     expect(find.textContaining('Stable at'), findsOneWidget);
+    final measured = calibration.measuredLevel!;
     final save = tester.widget<CupertinoButton>(
       find.widgetWithText(CupertinoButton, 'Save offset'),
     );
@@ -255,7 +281,7 @@ void main() {
     await tester.pump();
     await tapVisible(tester, find.text('Save offset'));
     final record = calibration.state.activeRecord!;
-    expect(record.offsetDb, 20); // 90 − (−20) clamps.
+    expect(record.offsetDb, closeTo(90 - measured, 1e-9)); // 90 − (−20).
     expect(record.method, CalibrationMethod.referenceMeter);
   });
 
@@ -278,8 +304,13 @@ void main() {
     await tapVisible(tester, find.text('Start measurement'));
     feedFrames(meter, pcm, first: 15);
     await tester.pump();
+    expect(find.textContaining('Stable at'), findsOneWidget);
+    final measured = calibration.measuredLevel!;
     await tapVisible(tester, find.text('Save offset'));
-    expect(calibration.state.activeRecord!.offsetDb, 20);
+    expect(
+      calibration.state.activeRecord!.offsetDb,
+      closeTo(114 - measured, 1e-9),
+    );
   });
 
   testWidgets('expired record shows the recalibration reminder', (

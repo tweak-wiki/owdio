@@ -76,14 +76,14 @@ void main() {
     );
     addTearDown(controller.dispose);
 
-    await controller.saveManual(99);
+    await controller.saveManual(999);
     final record = controller.state.activeRecord!;
-    expect(record.offsetDb, 20);
+    expect(record.offsetDb, 150);
     expect(record.method, CalibrationMethod.manual);
     expect(record.calibratedAt, fixedNow);
 
     final reread = (await CalibrationStore.load()).read();
-    expect(reread.records[CalibrationKey.unknown]!.offsetDb, 20);
+    expect(reread.records[CalibrationKey.unknown]!.offsetDb, 150);
   });
 
   group('guided measurement', () {

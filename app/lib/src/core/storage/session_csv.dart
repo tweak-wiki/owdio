@@ -1,3 +1,4 @@
+import 'package:owdio/src/core/storage/database.dart';
 import 'package:owdio/src/core/storage/session_repository.dart';
 import 'package:owdio/src/core/storage/session_stats.dart';
 
@@ -15,6 +16,10 @@ String sessionCsv(SessionBundle bundle, SessionStats stats) {
       '# session: ${session.id},${_stamp(session.startedAt)},'
       '${session.endedAt == null ? 'open' : _stamp(session.endedAt!)},'
       '${stats.duration.inSeconds}s',
+    )
+    ..writeln(
+      '# scale: v${session.scaleVersion}'
+      '${session.scaleVersion >= sessionScaleVersion ? '' : ' (predates the SPL scale fix; not comparable)'}',
     )
     ..writeln('# envelopes: ${stats.envelopes.map(_cell).join('; ')}')
     ..writeln(

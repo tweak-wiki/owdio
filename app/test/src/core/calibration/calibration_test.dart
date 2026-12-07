@@ -7,10 +7,13 @@ void main() {
       expect(clampCalibrationOffset(2.5), 2.5);
       expect(clampCalibrationOffset(-20), -20);
       expect(clampCalibrationOffset(20), 20);
+      expect(clampCalibrationOffset(134), 134);
     });
 
-    test('clamps beyond ±20 dB', () {
-      expect(clampCalibrationOffset(20.1), 20);
+    test('clamps beyond −20…+150 dB', () {
+      expect(clampCalibrationOffset(150.1), 150);
+      expect(clampCalibrationOffset(999), 150);
+      expect(clampCalibrationOffset(-20.1), -20);
       expect(clampCalibrationOffset(-99), -20);
     });
   });
@@ -23,11 +26,13 @@ void main() {
       );
     });
 
-    test('clamps unphysical gaps', () {
+    test('keeps guided sensitivity offsets, clamps unphysical gaps', () {
       expect(
-        calibrationOffsetFor(measuredDb: 40, referenceDb: 94),
-        20,
+        calibrationOffsetFor(measuredDb: -40, referenceDb: 94),
+        closeTo(134, 1e-9),
       );
+      expect(calibrationOffsetFor(measuredDb: -100, referenceDb: 94), 150);
+      expect(calibrationOffsetFor(measuredDb: 130, referenceDb: 94), -20);
     });
   });
 
@@ -141,12 +146,18 @@ void main() {
 
   group('CalibrationRecord', () {
     test('constructor clamps the offset', () {
-      final record = CalibrationRecord(
-        offsetDb: 42,
+      final hot = CalibrationRecord(
+        offsetDb: 420,
         method: CalibrationMethod.manual,
         calibratedAt: DateTime.utc(2026),
       );
-      expect(record.offsetDb, 20);
+      expect(hot.offsetDb, 150);
+      final quiet = CalibrationRecord(
+        offsetDb: -42,
+        method: CalibrationMethod.manual,
+        calibratedAt: DateTime.utc(2026),
+      );
+      expect(quiet.offsetDb, -20);
     });
 
     test('expiry trips at 12 months', () {

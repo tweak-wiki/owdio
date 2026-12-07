@@ -12,6 +12,7 @@ SessionBundle bundleOf(List<LevelSample> samples) => SessionBundle(
     startedAt: DateTime.utc(2026, 11, 30, 20),
     endedAt: DateTime.utc(2026, 11, 30, 20, 2),
     gigTitle: 'Friday set',
+    scaleVersion: sessionScaleVersion,
   ),
   samples: samples,
   markers: const [

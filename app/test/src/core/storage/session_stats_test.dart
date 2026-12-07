@@ -13,6 +13,7 @@ SessionBundle bundleOf({
     id: 3,
     startedAt: DateTime.utc(2026, 11, 30, 20),
     endedAt: endedAt,
+    scaleVersion: sessionScaleVersion,
   ),
   samples: samples,
   markers: markers,
