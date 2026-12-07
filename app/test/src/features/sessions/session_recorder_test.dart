@@ -21,6 +21,7 @@ import '../../../fixtures/synthetic_pcm.dart';
 import '../../core/audio/audio_route_monitor_test.dart' show MockAudioSession;
 import '../../core/dose/dose_alerts_controller_test.dart'
     show FakeAlertNotifier;
+import 'fakes.dart';
 
 final _fixedNow = DateTime.utc(2026, 11, 30, 20);
 
@@ -107,6 +108,65 @@ class FakeBackgroundService implements BackgroundService {
   }
 }
 
+/// [FakeSessionRepository] that fails writes on demand.
+class FailWriteRepository extends FakeSessionRepository {
+  /// Creates failures: [appendFailures] and [markerFailures] throws,
+  /// then [endError] from [endSession] when set.
+  FailWriteRepository({
+    this.appendFailures = 0,
+    this.markerFailures = 0,
+    this.endError,
+  });
+
+  /// Remaining appendSamples throws.
+  int appendFailures;
+
+  /// Remaining addMarker throws.
+  int markerFailures;
+
+  /// Thrown by endSession, if any.
+  final Exception? endError;
+
+  @override
+  Future<void> appendSamples(
+    int sessionId,
+    List<LevelSamplesCompanion> rows,
+  ) async {
+    if (appendFailures > 0) {
+      appendFailures--;
+      throw Exception('disk full');
+    }
+    return super.appendSamples(sessionId, rows);
+  }
+
+  @override
+  Future<void> addMarker({
+    required int sessionId,
+    required int offsetSeconds,
+    required String kind,
+    required String detail,
+  }) async {
+    if (markerFailures > 0) {
+      markerFailures--;
+      throw Exception('marker failed');
+    }
+    return super.addMarker(
+      sessionId: sessionId,
+      offsetSeconds: offsetSeconds,
+      kind: kind,
+      detail: detail,
+    );
+  }
+
+  @override
+  Future<void> endSession(int id, DateTime endedAt) {
+    if (endError != null) {
+      throw endError!;
+    }
+    return super.endSession(id, endedAt);
+  }
+}
+
 void main() {
   late MeterController meter;
   late CalibrationController calibration;
@@ -131,7 +191,7 @@ void main() {
   });
 
   SessionRecorder recordOn(
-    DriftSessionRepository repo, {
+    SessionRepository repo, {
     Future<int> Function()? storageBytes,
     AudioCapture? capture,
     BackgroundService? background,
@@ -433,5 +493,53 @@ void main() {
     await recorder.stop();
 
     expect((await repo.sessionBundle(1))!.markers, isEmpty);
+  });
+
+  test('a failed second is skipped while later seconds record', () async {
+    final repo = FailWriteRepository(appendFailures: 1);
+    final recorder = recordOn(repo);
+
+    await recorder.start();
+    feedFrames(meter, 30);
+    await pumpEventQueue();
+    await recorder.stop();
+
+    expect(recorder.writeError, contains('disk full'));
+    expect(recorder.elapsedSeconds, 2);
+    final bundle = (await repo.sessionBundle(1))!;
+    expect(bundle.samples.map((s) => s.offsetSeconds), [0, 1]);
+    expect(bundle.session.endedAt, isNotNull);
+    expect(recorder.isRecording, isFalse);
+  });
+
+  test('stop completes when closing the session fails', () async {
+    final repo = FailWriteRepository(endError: Exception('disk full'));
+    final recorder = recordOn(repo);
+
+    await recorder.start();
+    await recorder.stop();
+
+    expect(recorder.writeError, contains('disk full'));
+    expect(recorder.isRecording, isFalse);
+    expect(recorder.sessionId, isNull);
+  });
+
+  test('auto-stop marker failure still stops the session', () async {
+    final repo = FailWriteRepository(markerFailures: 1);
+    final capture = FakeAudioCapture();
+    addTearDown(capture.controller.close);
+    final recorder = recordOn(repo, capture: capture);
+
+    await recorder.start();
+    await capture.end();
+    for (var i = 0; i < 10; i++) {
+      await pumpEventQueue();
+    }
+
+    expect(recorder.writeError, contains('marker failed'));
+    expect(recorder.isRecording, isFalse);
+    final bundle = (await repo.sessionBundle(1))!;
+    expect(bundle.session.endedAt, isNotNull);
+    expect(bundle.markers, isEmpty);
   });
 }

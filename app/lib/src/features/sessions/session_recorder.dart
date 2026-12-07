@@ -102,6 +102,12 @@ class SessionRecorder extends ChangeNotifier {
   /// Why the last [start] was refused, or null.
   String? blockMessage;
 
+  /// Last persist failure while recording, or null when healthy.
+  ///
+  /// A failed second is skipped while later seconds still record; the
+  /// message stays until the next successful start.
+  String? writeError;
+
   /// Opens a session and starts sampling. False when storage is exhausted
   /// or the microphone is unavailable.
   Future<bool> start() async {
@@ -131,6 +137,7 @@ class SessionRecorder extends ChangeNotifier {
       return false;
     }
     blockMessage = null;
+    writeError = null;
     _samples.clear();
     _markers.clear();
     _frames = 0;
@@ -165,7 +172,11 @@ class SessionRecorder extends ChangeNotifier {
     _captureSub = null;
     await capture?.stop();
     await _queue;
-    await repo.endSession(_sessionId!, _clock());
+    try {
+      await repo.endSession(_sessionId!, _clock());
+    } on Exception catch (e) {
+      writeError = '$e';
+    }
     await routes?.stop();
     await background?.stop();
     _recording = false;
@@ -187,11 +198,15 @@ class SessionRecorder extends ChangeNotifier {
       return;
     }
     await _queue;
-    await _addMarker(
-      kind: 'capture',
-      detail: detail,
-      offset: _samples.length,
-    );
+    try {
+      await _addMarker(
+        kind: 'capture',
+        detail: detail,
+        offset: _samples.length,
+      );
+    } on Exception catch (e) {
+      writeError = '$e';
+    }
     await stop();
   }
 
@@ -203,8 +218,15 @@ class SessionRecorder extends ChangeNotifier {
     if (_frames % _framesPerSample != 0) {
       return;
     }
-    // Serialized: samples must persist in offset order.
-    _queue = _queue.then((_) => _recordSecond());
+    // Serialized: samples must persist in offset order. Failures are
+    // recorded, never rethrown, so one bad second cannot wedge the rest.
+    _queue = _queue.then((_) => _recordSecond()).catchError(_onWriteError);
+  }
+
+  /// Records a persist failure without breaking the write queue.
+  void _onWriteError(Object error) {
+    writeError = '$error';
+    notifyListeners();
   }
 
   Future<void> _recordSecond() async {

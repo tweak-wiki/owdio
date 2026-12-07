@@ -52,6 +52,11 @@ class RecordingPanel extends StatelessWidget {
                 recorder.blockMessage!,
                 textAlign: TextAlign.center,
               ),
+            if (recorder.writeError != null)
+              Text(
+                recorder.writeError!,
+                textAlign: TextAlign.center,
+              ),
           ],
         );
       },
